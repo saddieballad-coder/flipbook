@@ -57,6 +57,7 @@
   /* Stage */
   main { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 20px; }
   #book { width: 100%; height: 100%; }
+  main, #book { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   .stf__parent { margin: 0 auto; }
   .page-img { width: 100%; height: 100%; display: block; background: #fff; }
 
@@ -300,6 +301,44 @@ els.fs.addEventListener("click", () => {
 document.querySelectorAll('label.btn').forEach((l) => l.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); els.file.click(); }
 }));
+
+/* ---------- Sentuhan (iPad/HP): geser atau ketuk sisi halaman ---------- */
+const stage = document.querySelector("main");
+let t0 = null;
+
+stage.addEventListener("touchstart", (e) => {
+  if (!flip || e.target.closest(".nav")) { t0 = null; return; }
+  e.stopPropagation();                      // cegah library membaca sentuhan
+  if (e.touches.length === 1) {
+    t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  } else { t0 = null; }
+}, { capture: true, passive: true });
+
+stage.addEventListener("touchmove", (e) => {
+  if (!flip || e.target.closest(".nav")) return;
+  e.stopPropagation();
+  if (e.cancelable) e.preventDefault();
+}, { capture: true, passive: false });
+
+stage.addEventListener("touchend", (e) => {
+  if (!flip || e.target.closest(".nav")) return;
+  e.stopPropagation();
+  if (e.cancelable) e.preventDefault();     // cegah klik palsu dari iOS
+  if (!t0) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+  t0 = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    dx < 0 ? flip.flipNext() : flip.flipPrev();
+  } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+    const r = stage.getBoundingClientRect();
+    const rel = (t.clientX - r.left) / r.width;
+    if (rel < 0.35) flip.flipPrev();
+    else if (rel > 0.65) flip.flipNext();
+  }
+}, { capture: true, passive: false });
+
+stage.addEventListener("touchcancel", () => { t0 = null; }, { capture: true });
 </script>
 </body>
 </html>
