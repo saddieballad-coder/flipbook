@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Flipbook PDF</title>
+<title>Rak Buku PDF</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
@@ -16,9 +16,13 @@
     --muted: #9fb0bf;
     --accent: #8fd1b6;
     --accent-ink: #12302a;
+    --danger: #ffb4a8;
     --line: rgba(255,255,255,.12);
     --bar-h: 56px;
+    --bw: 140px;   /* lebar slot buku */
+    --bh: 190px;   /* tinggi slot buku */
   }
+  @media (max-width: 640px) { :root { --bw: 104px; --bh: 142px; } }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body {
@@ -31,9 +35,15 @@
   button, input { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+  /* Pengatur tampilan: rak vs baca */
+  body[data-view="library"] .rd-only { display: none !important; }
+  body[data-view="reader"] .lib-only { display: none !important; }
+  body[data-view="library"] main { display: none; }
+  body[data-view="reader"] #library { display: none; }
+
   /* Toolbar */
   header {
-    height: var(--bar-h); flex: none; display: flex; align-items: center; gap: 12px;
+    height: var(--bar-h); flex: none; display: flex; align-items: center; gap: 10px;
     padding: 0 16px; background: var(--bar); border-bottom: 1px solid var(--line);
   }
   header h1 { font: 600 20px "Newsreader", serif; margin: 0 auto 0 0; letter-spacing: .2px;
@@ -41,12 +51,13 @@
   .btn {
     background: transparent; border: 1px solid var(--line); border-radius: 8px;
     padding: 7px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
-    transition: background .15s, border-color .15s;
+    white-space: nowrap; transition: background .15s, border-color .15s;
   }
   .btn:hover:not(:disabled) { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.25); }
   .btn:disabled { opacity: .35; cursor: default; }
   .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
   .btn.primary:hover { background: #a3dcc5; }
+  .btn.danger:hover { border-color: var(--danger); color: var(--danger); background: rgba(255,180,168,.08); }
   .pager { display: flex; align-items: center; gap: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .pager input {
     width: 56px; text-align: center; background: rgba(255,255,255,.06);
@@ -57,6 +68,99 @@
   .seg .btn:first-child { border-radius: 8px 0 0 8px; }
   .seg .btn:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
   .seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+
+  /* ================= RAK BUKU ================= */
+  #library { flex: 1; min-height: 0; overflow: auto; padding: 20px; -webkit-overflow-scrolling: touch; }
+  .lib-inner { max-width: 1100px; margin: 0 auto; }
+  #libInfo { color: var(--muted); margin: 0 4px 14px; font-size: 14px; }
+  #libEmpty { margin: 0 4px 16px; max-width: 52ch; color: var(--ink); }
+  #library.over .shelf-wrap, #library.over .list { outline: 2px dashed var(--accent); outline-offset: 6px; }
+
+  .shelf-wrap {
+    background: linear-gradient(#141f2a, #1b2836);
+    border: 12px solid #6e5238; border-radius: 10px;
+    box-shadow: inset 0 0 40px rgba(0,0,0,.55), 0 24px 48px rgba(0,0,0,.4);
+    overflow: hidden;
+  }
+  .slots { display: flex; align-items: flex-end; gap: 18px; padding: 28px 22px 0; min-height: calc(var(--bh) + 28px); }
+  .plank {
+    height: 18px; background: linear-gradient(#a07a52, #7a5a3b 55%, #5e4429);
+    box-shadow: 0 -1px 0 rgba(255,255,255,.18) inset, 0 10px 14px -6px rgba(0,0,0,.65);
+  }
+  .shelf-row + .shelf-row { margin-top: 2px; }
+
+  .slot { position: relative; width: var(--bw); height: var(--bh); flex: none; display: flex; align-items: flex-end; justify-content: center; }
+  .cover {
+    position: relative; transform-origin: 50% 100%;
+    transform: perspective(700px) rotateY(-14deg);
+    transition: transform .25s ease;
+    filter: drop-shadow(8px 6px 6px rgba(0,0,0,.45));
+  }
+  .slot:hover .cover, .slot:focus-within .cover { transform: perspective(700px) rotateY(-4deg) translateY(-10px); }
+  .cover .open { display: block; position: relative; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 2px 5px 5px 2px; overflow: hidden; }
+  .cover img { display: block; max-width: var(--bw); max-height: var(--bh); width: auto; height: auto; background: #fff; }
+  .cover .open::before { /* punggung buku */
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 9px; z-index: 1; pointer-events: none;
+    background: linear-gradient(90deg, rgba(0,0,0,.5), rgba(255,255,255,.14) 45%, rgba(0,0,0,.12));
+  }
+  .cover .open::after { /* tepi halaman */
+    content: ""; position: absolute; inset: 0 0 0 auto; width: 3px; z-index: 1; pointer-events: none;
+    background: linear-gradient(90deg, rgba(0,0,0,.18), rgba(255,255,255,.55));
+  }
+  .ribbon {
+    position: absolute; left: 9px; right: 0; bottom: 0; z-index: 2; text-align: left;
+    padding: 22px 8px 6px; font-size: 12px; line-height: 1.25; color: #fff;
+    background: linear-gradient(transparent, rgba(10,18,26,.9));
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
+  }
+  .del {
+    position: absolute; top: 4px; right: 4px; z-index: 3; width: 28px; height: 28px; border-radius: 50%;
+    border: 1px solid var(--line); background: rgba(27,40,54,.92); cursor: pointer; opacity: 0; transition: opacity .15s;
+    display: flex; align-items: center; justify-content: center; font-size: 13px; padding: 0;
+  }
+  .slot:hover .del, .slot:focus-within .del { opacity: 1; }
+  .del:hover { border-color: var(--danger); color: var(--danger); }
+  @media (hover: none) { .del { opacity: .9; } }
+
+  .add-slot {
+    width: calc(var(--bw) * .78); height: calc(var(--bh) * .82); border-radius: 4px 8px 8px 4px;
+    border: 2px dashed rgba(255,255,255,.28); background: rgba(255,255,255,.04); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    color: var(--muted); text-align: center; padding: 8px; font-size: 13px; line-height: 1.3;
+  }
+  .add-slot b { font: 500 30px/1 "IBM Plex Sans", sans-serif; color: var(--accent); }
+  .add-slot:hover { border-color: var(--accent); color: var(--ink); }
+
+  /* Daftar */
+  .list { list-style: none; margin: 0 auto; padding: 0; display: grid; gap: 10px; max-width: 900px; }
+  .row { display: flex; align-items: center; gap: 8px; background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px; padding: 8px; }
+  .row .open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; }
+  .row .th { width: 48px; height: 64px; object-fit: cover; border-radius: 3px; background: #fff; box-shadow: 0 3px 8px rgba(0,0,0,.4); flex: none; }
+  .row .meta { min-width: 0; display: flex; flex-direction: column; }
+  .row .meta b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .meta span { color: var(--muted); font-size: 13px; }
+
+  /* ================= PEMBACA ================= */
+  main { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  main, #book { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  #book { width: 100%; height: 100%; }
+  .stf__parent { margin: 0 auto; }
+
+  .nav {
+    position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 72px;
+    border-radius: 10px; border: 1px solid var(--line); background: rgba(27,40,54,.7);
+    cursor: pointer; font-size: 22px; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px); z-index: 5;
+  }
+  .nav:hover:not(:disabled) { background: rgba(27,40,54,.95); }
+  .nav:disabled { opacity: .25; cursor: default; }
+  #prev { left: 8px; } #next { right: 8px; }
+
+  /* Loading */
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(33,48,64,.92); z-index: 50; text-align: center; padding: 20px; }
+  #loadText { white-space: pre-line; word-break: break-word; }
+  .bar { width: min(320px, 70vw); height: 6px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .1s; }
 
   /* Mode layar penuh: toolbar tersembunyi, muncul saat bagian tengah diketuk */
   body.immersive { padding-top: 0; }
@@ -70,92 +174,69 @@
   body.immersive.show-bar header { transform: translateY(0); }
   #hint {
     position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
-    background: rgba(27,40,54,.92); border: 1px solid var(--line); border-radius: 999px;
-    padding: 8px 16px; font-size: 14px; color: var(--ink); z-index: 30;
+    background: rgba(27,40,54,.95); border: 1px solid var(--line); border-radius: 999px;
+    padding: 8px 16px; font-size: 14px; color: var(--ink); z-index: 60; max-width: 90vw; text-align: center;
     opacity: 0; pointer-events: none; transition: opacity .3s;
   }
   #hint.on { opacity: 1; }
-  @media (prefers-reduced-motion: reduce) { body.immersive header, #hint { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { body.immersive header, #hint, .cover { transition: none; } }
+
   .hide { display: none !important; }
-
-  /* Stage */
-  main { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 20px; }
-  #book { width: 100%; height: 100%; }
-  main, #book { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-  .stf__parent { margin: 0 auto; }
-  .page-img { width: 100%; height: 100%; display: block; background: #fff; }
-
-  .nav {
-    position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 72px;
-    border-radius: 10px; border: 1px solid var(--line); background: rgba(27,40,54,.7);
-    cursor: pointer; font-size: 22px; display: flex; align-items: center; justify-content: center;
-    backdrop-filter: blur(4px); z-index: 5;
-  }
-  .nav:hover:not(:disabled) { background: rgba(27,40,54,.95); }
-  .nav:disabled { opacity: .25; cursor: default; }
-  #prev { left: 8px; } #next { right: 8px; }
-
-  /* Empty state */
-  #drop {
-    position: absolute; inset: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 14px; text-align: center; border: 2px dashed rgba(255,255,255,.22); border-radius: 18px;
-    transition: border-color .15s, background .15s; padding: 24px;
-  }
-  #drop.over { border-color: var(--accent); background: rgba(143,209,182,.08); }
-  #drop h2 { font: 600 30px/1.2 "Newsreader", serif; margin: 0; }
-  #drop p { margin: 0; color: var(--muted); max-width: 40ch; }
-  #err { color: #ffb4a8; min-height: 1.4em; }
-
-  /* Loading */
-  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(33,48,64,.9); z-index: 10; }
-  .bar { width: min(320px, 70vw); height: 6px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
-  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .1s; }
 
   @media (max-width: 640px) {
     header { padding: 0 10px; gap: 8px; }
     header h1 { font-size: 17px; }
     .btn .lbl { display: none; }
+    #library { padding: 12px; }
+    .slots { gap: 12px; padding: 22px 14px 0; }
     main { padding: 10px 0; }
     .nav { display: none; }
-    #drop h2 { font-size: 24px; }
   }
 </style>
 </head>
-<body>
+<body data-view="library">
 <header>
-  <h1 id="title">Flipbook PDF</h1>
-  <div class="pager hide" id="pager">
+  <button class="btn rd-only" id="back" aria-label="Kembali ke rak">‹ <span class="lbl">Rak</span></button>
+  <h1 id="title">Rak Buku</h1>
+
+  <div class="seg lib-only" id="viewSeg" role="group" aria-label="Tampilan rak">
+    <button class="btn" id="vShelf" aria-pressed="true" title="Tampilan rak">▦ <span class="lbl">Rak</span></button>
+    <button class="btn" id="vList" aria-pressed="false" title="Tampilan daftar">☰ <span class="lbl">Daftar</span></button>
+  </div>
+  <button class="btn danger lib-only" id="reset" title="Hapus semua buku dan pengaturan">⟲ <span class="lbl">Reset</span></button>
+  <label class="btn primary lib-only" for="files" tabindex="0" title="Tambah PDF">+ <span class="lbl">Tambah PDF</span></label>
+  <input id="files" type="file" accept="application/pdf,.pdf" multiple class="hide">
+
+  <div class="pager hide rd-only" id="pager">
     <input id="pageInput" type="number" min="1" value="1" aria-label="Nomor halaman">
     <span>/ <span id="total">0</span></span>
   </div>
-  <div class="seg hide" id="modeSeg" role="group" aria-label="Mode tampilan">
+  <div class="seg hide rd-only" id="modeSeg" role="group" aria-label="Mode tampilan">
     <button class="btn" id="m1" aria-pressed="false" title="Tampilan 1 lembar">1 <span class="lbl">lembar</span></button>
     <button class="btn" id="m2" aria-pressed="false" title="Tampilan 2 lembar">2 <span class="lbl">lembar</span></button>
   </div>
-  <button class="btn hide" id="fs" title="Layar penuh" aria-label="Layar penuh">⛶ <span class="lbl">Layar penuh</span></button>
-  <label class="btn primary" for="file" tabindex="0">Buka PDF</label>
-  <input id="file" type="file" accept="application/pdf" class="hide">
+  <button class="btn hide rd-only" id="fs" title="Layar penuh" aria-label="Layar penuh">⛶ <span class="lbl">Layar penuh</span></button>
 </header>
 
-<main>
+<section id="library" aria-label="Rak buku">
+  <div class="lib-inner">
+    <p id="libInfo"></p>
+    <p id="libEmpty" class="hide">Rak masih kosong. Tambahkan satu atau beberapa PDF sekaligus, atau seret filenya ke halaman ini. Buku tersimpan di perangkat ini, jadi tidak perlu upload lagi.</p>
+    <div id="libBody"></div>
+  </div>
+</section>
+
+<main id="reader">
   <div id="book"></div>
   <button class="nav hide" id="prev" aria-label="Halaman sebelumnya">‹</button>
   <button class="nav hide" id="next" aria-label="Halaman berikutnya">›</button>
-
-  <div id="drop">
-    <h2>Buka PDF seperti membuka buku</h2>
-    <p>Seret file PDF ke sini, atau pilih dari perangkat. File diproses di browser dan tidak diunggah ke server.</p>
-    <label class="btn primary" for="file">Pilih file PDF</label>
-    <div id="err" role="alert"></div>
-  </div>
-
-  <div id="loading" class="hide">
-    <div id="loadText">Menyiapkan halaman…</div>
-    <div class="bar"><i id="progress"></i></div>
-  </div>
 </main>
 
-<div id="hint" role="status">Ketuk bagian tengah untuk menampilkan menu</div>
+<div id="loading" class="hide">
+  <div id="loadText">Menyiapkan…</div>
+  <div class="bar"><i id="progress"></i></div>
+</div>
+<div id="hint" role="status"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
@@ -163,90 +244,364 @@
 pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
 const $ = (id) => document.getElementById(id);
+const body = document.body;
 const MAX_PAGES = 300;          // batas aman supaya memori browser tidak habis
-const TARGET_HEIGHT = 1400;     // tinggi render tiap halaman (piksel)
+const TARGET_HEIGHT = 1400;     // tinggi render tiap halaman saat dibaca (piksel)
+const THUMB_W = 320;            // lebar sampul di rak (piksel)
 
 let flip = null;
 let urls = [];
 let dims = { w: 0, h: 0 };
-let mode = null;   // 1 = satu lembar, 2 = dua lembar
+let mode = null;                // 1 = satu lembar, 2 = dua lembar
+let library = [];
+let libView = "shelf";          // "shelf" | "list"
+let currentId = null;
+let lastCols = 0;
+let barTimer, hintTimer, saveTimer, resizeTimer;
 
 const els = {
-  file: $("file"), drop: $("drop"), err: $("err"), loading: $("loading"),
-  progress: $("progress"), loadText: $("loadText"), book: $("book"),
-  prev: $("prev"), next: $("next"), pager: $("pager"), pageInput: $("pageInput"),
-  total: $("total"), title: $("title"), fs: $("fs"),
-  seg: $("modeSeg"), m1: $("m1"), m2: $("m2"),
+  files: $("files"), library: $("library"), libBody: $("libBody"), libInfo: $("libInfo"), libEmpty: $("libEmpty"),
+  loading: $("loading"), progress: $("progress"), loadText: $("loadText"), book: $("book"),
+  prev: $("prev"), next: $("next"), pager: $("pager"), pageInput: $("pageInput"), total: $("total"),
+  title: $("title"), fs: $("fs"), seg: $("modeSeg"), m1: $("m1"), m2: $("m2"),
+  back: $("back"), vShelf: $("vShelf"), vList: $("vList"), reset: $("reset"),
 };
 
-/* ---------- Muat file ---------- */
-els.file.addEventListener("change", (e) => {
-  const f = e.target.files[0];
-  if (f) openPdf(f);
+/* ---------- Util ---------- */
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} };
+const lsDel = (k) => { try { localStorage.removeItem(k); } catch (_) {} };
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const isPdf = (f) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+const fmtSize = (b) => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB"
+  : (b / 1048576).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " MB";
+const fmtDate = (t) => new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function toast(msg, ms = 3200) {
+  const h = $("hint");
+  h.textContent = msg; h.classList.add("on");
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => h.classList.remove("on"), ms);
+}
+function showLoading(on, text, p) {
+  els.loading.classList.toggle("hide", !on);
+  if (text) els.loadText.textContent = text;
+  if (typeof p === "number") els.progress.style.width = (p * 100) + "%";
+}
+
+/* ---------- Penyimpanan (IndexedDB, tersimpan di browser perangkat ini) ---------- */
+let dbPromise = null;
+function db() {
+  if (!dbPromise) dbPromise = new Promise((res, rej) => {
+    if (!window.indexedDB) return rej(new Error("Penyimpanan browser tidak tersedia."));
+    const r = indexedDB.open("flipbook", 1);
+    r.onupgradeneeded = () => {
+      r.result.createObjectStore("meta", { keyPath: "id" });
+      r.result.createObjectStore("files");
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+  return dbPromise;
+}
+const reqP = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const txDone = (t) => new Promise((res, rej) => {
+  t.oncomplete = () => res();
+  t.onerror = () => rej(t.error);
+  t.onabort = () => rej(t.error || new Error("Penyimpanan dibatalkan."));
+});
+async function dbAll() { const d = await db(); return reqP(d.transaction("meta").objectStore("meta").getAll()); }
+async function dbGetFile(id) { const d = await db(); return reqP(d.transaction("files").objectStore("files").get(id)); }
+async function dbPut(meta, blob) {
+  const d = await db(); const t = d.transaction(["meta", "files"], "readwrite");
+  t.objectStore("files").put(blob, meta.id); t.objectStore("meta").put(meta);
+  return txDone(t);
+}
+async function dbPatch(id, patch) {
+  const d = await db(); const t = d.transaction("meta", "readwrite"); const st = t.objectStore("meta");
+  const g = st.get(id);
+  g.onsuccess = () => { if (g.result) st.put({ ...g.result, ...patch }); };
+  return txDone(t);
+}
+async function dbDelete(id) {
+  const d = await db(); const t = d.transaction(["meta", "files"], "readwrite");
+  t.objectStore("meta").delete(id); t.objectStore("files").delete(id);
+  return txDone(t);
+}
+async function dbClear() {
+  const d = await db(); const t = d.transaction(["meta", "files"], "readwrite");
+  t.objectStore("meta").clear(); t.objectStore("files").clear();
+  return txDone(t);
+}
+
+/* ---------- Tambah PDF (bisa banyak sekaligus) ---------- */
+els.files.addEventListener("change", (e) => {
+  const list = [...e.target.files];
   e.target.value = "";
+  if (list.length) addFiles(list);
 });
 
-["dragenter", "dragover"].forEach((t) => document.addEventListener(t, (e) => {
-  e.preventDefault(); els.drop.classList.add("over");
-}));
-["dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => {
-  e.preventDefault(); els.drop.classList.remove("over");
-}));
-document.addEventListener("drop", (e) => {
-  const f = e.dataTransfer.files[0];
-  if (f) openPdf(f);
-});
+async function addFiles(all) {
+  const files = all.filter(isPdf);
+  if (!files.length) { toast("Pilih file berformat PDF."); return; }
+  const failed = [];
+  let ok = 0;
+  const t0 = Date.now();
 
-// Opsional: /?pdf=https://contoh.com/buku.pdf (server PDF harus mengizinkan CORS)
-const qp = new URLSearchParams(location.search).get("pdf");
-if (qp) openPdf(qp);
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    showLoading(true, `Menambahkan ${i + 1} dari ${files.length}\n${f.name}`, i / files.length);
+    try {
+      const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise;
+      const page = await pdf.getPage(1);
+      const base = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: THUMB_W / base.width });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      const meta = {
+        id: newId(), name: f.name.replace(/\.pdf$/i, ""), pages: pdf.numPages,
+        size: f.size, added: t0 + i, last: 0, thumb: canvas.toDataURL("image/jpeg", 0.8),
+      };
+      await dbPut(meta, f);
+      library.push(meta);
+      ok++;
+      try { pdf.destroy(); } catch (_) {}
+    } catch (e) {
+      console.error(e);
+      failed.push(e && e.name === "QuotaExceededError" ? `${f.name} (penyimpanan penuh)` : f.name);
+    }
+  }
+  showLoading(false);
+  renderLibrary();
+  if (ok) { try { navigator.storage?.persist?.(); } catch (_) {} }
+  const parts = [];
+  if (ok) parts.push(`${ok} buku ditambahkan`);
+  if (failed.length) parts.push(`gagal: ${failed.join(", ")}`);
+  toast(parts.join(". "), failed.length ? 6000 : 3200);
+}
 
-async function openPdf(source) {
-  els.err.textContent = "";
+/* ---------- Tampilan rak & daftar ---------- */
+function slotWidthPx() { return (window.matchMedia("(max-width: 640px)").matches ? 104 : 140); }
+
+function calcCols() {
+  const w = els.library.clientWidth;
+  if (!w) return lastCols || 3;
+  const narrow = window.matchMedia("(max-width: 640px)").matches;
+  const inner = Math.min(w - (narrow ? 24 : 40), 1100) - 24 - (narrow ? 28 : 44);
+  const gap = narrow ? 12 : 18;
+  return Math.max(1, Math.floor((inner + gap) / (slotWidthPx() + gap)));
+}
+
+function renderLibrary() {
+  const books = [...library].sort((a, b) => a.added - b.added);
+  const total = books.reduce((s, b) => s + (b.size || 0), 0);
+  els.libInfo.textContent = books.length
+    ? `${books.length} buku · ${fmtSize(total)} tersimpan di perangkat ini`
+    : "";
+  els.libEmpty.classList.toggle("hide", books.length > 0);
+  els.vShelf.setAttribute("aria-pressed", String(libView === "shelf"));
+  els.vList.setAttribute("aria-pressed", String(libView === "list"));
+  els.libBody.innerHTML = "";
+  if (libView === "list") { if (books.length) renderList(books); }
+  else renderShelf(books);
+}
+
+function addSlot() {
+  const b = el("button", "add-slot");
+  b.type = "button";
+  b.append(el("b", null, "+"), el("span", null, "Tambah PDF"));
+  b.addEventListener("click", () => els.files.click());
+  return b;
+}
+
+function bookSlot(b) {
+  const slot = el("div", "slot");
+  const cover = el("div", "cover");
+
+  const open = el("button", "open");
+  open.type = "button";
+  open.setAttribute("aria-label", `Buka ${b.name}`);
+  const img = document.createElement("img");
+  img.src = b.thumb; img.alt = ""; img.draggable = false;
+  open.append(img, el("span", "ribbon", b.name));
+  open.addEventListener("click", () => openBook(b.id));
+
+  const del = el("button", "del", "✕");
+  del.type = "button";
+  del.setAttribute("aria-label", `Hapus ${b.name}`);
+  del.addEventListener("click", () => removeBook(b.id));
+
+  cover.append(open, del);
+  slot.appendChild(cover);
+  return slot;
+}
+
+function renderShelf(books) {
+  const cols = calcCols();
+  lastCols = cols;
+  const items = books.map(bookSlot);
+  items.push(addSlot());
+
+  const rows = [];
+  for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
+  while (rows.length < 2) rows.push([]);
+
+  const wrap = el("div", "shelf-wrap");
+  rows.forEach((r) => {
+    const row = el("div", "shelf-row");
+    const slots = el("div", "slots");
+    r.forEach((x) => slots.appendChild(x));
+    row.append(slots, el("div", "plank"));
+    wrap.appendChild(row);
+  });
+  els.libBody.appendChild(wrap);
+}
+
+function renderList(books) {
+  const ul = el("ul", "list");
+  books.forEach((b) => {
+    const li = el("li", "row");
+    const open = el("button", "open");
+    open.type = "button";
+    open.setAttribute("aria-label", `Buka ${b.name}`);
+    const img = document.createElement("img");
+    img.className = "th"; img.src = b.thumb; img.alt = ""; img.draggable = false;
+    const meta = el("span", "meta");
+    meta.append(el("b", null, b.name), el("span", null, `${b.pages} halaman · ${fmtSize(b.size)} · ${fmtDate(b.added)}`));
+    open.append(img, meta);
+    open.addEventListener("click", () => openBook(b.id));
+
+    const del = el("button", "btn danger", "Hapus");
+    del.type = "button";
+    del.setAttribute("aria-label", `Hapus ${b.name}`);
+    del.addEventListener("click", () => removeBook(b.id));
+
+    li.append(open, del);
+    ul.appendChild(li);
+  });
+  els.libBody.appendChild(ul);
+  const add = el("div", null);
+  add.style.cssText = "max-width:900px;margin:14px auto 0";
+  const ab = el("button", "btn", "+ Tambah PDF");
+  ab.type = "button";
+  ab.addEventListener("click", () => els.files.click());
+  add.appendChild(ab);
+  els.libBody.appendChild(add);
+}
+
+function setLibView(v) {
+  libView = v;
+  lsSet("flipView", v);
+  renderLibrary();
+}
+els.vShelf.addEventListener("click", () => setLibView("shelf"));
+els.vList.addEventListener("click", () => setLibView("list"));
+
+async function removeBook(id) {
+  const b = library.find((x) => x.id === id);
+  if (!b || !confirm(`Hapus "${b.name}" dari rak?`)) return;
   try {
-    if (source instanceof File && source.type !== "application/pdf" && !/\.pdf$/i.test(source.name)) {
-      throw new Error("File harus berformat PDF.");
-    }
-    showLoading(true, "Membaca PDF…", 0);
+    await dbDelete(id);
+    library = library.filter((x) => x.id !== id);
+    renderLibrary();
+    toast("Buku dihapus.");
+  } catch (e) { toast("Gagal menghapus buku."); }
+}
 
-    const data = source instanceof File ? await source.arrayBuffer() : source;
-    const task = pdfjsLib.getDocument(source instanceof File ? { data } : { url: data });
-    const pdf = await task.promise;
+els.reset.addEventListener("click", async () => {
+  if (!confirm("Reset: semua buku di rak dan semua pengaturan akan dihapus dari perangkat ini. Lanjutkan?")) return;
+  try {
+    await dbClear();
+    library = [];
+    lsDel("flipMode"); lsDel("flipView");
+    mode = null; libView = "shelf";
+    renderLibrary();
+    toast("Rak dikosongkan dan pengaturan direset.");
+  } catch (e) { toast("Gagal mereset."); }
+});
 
-    if (pdf.numPages > MAX_PAGES) {
-      throw new Error(`PDF punya ${pdf.numPages} halaman. Batas saat ini ${MAX_PAGES} halaman.`);
-    }
+// Susun ulang rak saat lebar layar berubah
+new ResizeObserver(() => {
+  if (body.dataset.view !== "library" || libView !== "shelf") return;
+  if (calcCols() !== lastCols) renderLibrary();
+}).observe(els.library);
+
+/* Seret & lepas file ke halaman */
+document.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  if (body.dataset.view === "library") els.library.classList.add("over");
+});
+document.addEventListener("dragleave", (e) => {
+  if (!e.relatedTarget) els.library.classList.remove("over");
+});
+document.addEventListener("drop", (e) => {
+  e.preventDefault();
+  els.library.classList.remove("over");
+  const list = [...(e.dataTransfer?.files || [])];
+  if (!list.length) return;
+  if (body.dataset.view === "library") addFiles(list);
+  else toast("Kembali ke rak untuk menambah PDF.");
+});
+
+/* ---------- Membuka buku ---------- */
+async function openBook(id) {
+  const meta = library.find((b) => b.id === id);
+  if (!meta) return;
+  try {
+    const blob = await dbGetFile(id);
+    if (!blob) throw new Error("File buku tidak ditemukan.");
+    const data = await blob.arrayBuffer();
+    const start = meta.last > 0 && meta.last < meta.pages ? meta.last : 0;
+    await displayPdf({ data }, meta.name, id, start);
+  } catch (e) {
+    console.error(e);
+    toast(e.message || "Gagal membuka buku.");
+  }
+}
+
+async function displayPdf(src, title, id, start) {
+  body.dataset.view = "reader";
+  history.pushState({ reader: true }, "");
+  els.title.textContent = title;
+  currentId = id;
+  showLoading(true, "Membaca PDF…", 0);
+  try {
+    const pdf = await pdfjsLib.getDocument(src).promise;
+    if (pdf.numPages > MAX_PAGES) throw new Error(`PDF punya ${pdf.numPages} halaman. Batas saat ini ${MAX_PAGES} halaman.`);
 
     const first = await pdf.getPage(1);
     const vp1 = first.getViewport({ scale: 1 });
-    const ratio = vp1.width / vp1.height;
 
     cleanup();
-    urls = [];
     for (let i = 1; i <= pdf.numPages; i++) {
-      urls.push(await renderPage(pdf, i, ratio));
+      urls.push(await renderPage(pdf, i));
       showLoading(true, `Menyiapkan halaman ${i} dari ${pdf.numPages}…`, i / pdf.numPages);
     }
 
-    els.title.textContent = source instanceof File ? source.name.replace(/\.pdf$/i, "") : "Flipbook PDF";
     dims = { w: vp1.width, h: vp1.height };
     if (!mode) {
-      let saved = null;
-      try { saved = parseInt(localStorage.getItem("flipMode"), 10); } catch (_) {}
+      const saved = parseInt(lsGet("flipMode"), 10);
       mode = (saved === 1 || saved === 2) ? saved : (window.innerWidth < 700 ? 1 : 2);
     }
-    buildBook(0);
-    els.drop.classList.add("hide");
+    buildBook(start);
   } catch (e) {
     console.error(e);
-    els.err.textContent = e.message || "Gagal membuka PDF.";
-    els.drop.classList.remove("hide");
+    exitReader();
+    toast(e.message || "Gagal membuka PDF.", 5000);
   } finally {
     showLoading(false);
   }
 }
 
-async function renderPage(pdf, n, ratio) {
+async function renderPage(pdf, n) {
   const page = await pdf.getPage(n);
   const base = page.getViewport({ scale: 1 });
   const scale = Math.min(TARGET_HEIGHT / base.height, 3);
@@ -264,7 +619,13 @@ async function renderPage(pdf, n, ratio) {
   return URL.createObjectURL(blob);
 }
 
-/* ---------- Buku ---------- */
+// Opsional: /?pdf=https://contoh.com/buku.pdf (server PDF harus mengizinkan CORS). Tidak disimpan ke rak.
+function openFromQuery() {
+  const qp = new URLSearchParams(location.search).get("pdf");
+  if (qp) displayPdf({ url: qp }, "Flipbook PDF", null, 0);
+}
+
+/* ---------- Buku (efek balik halaman) ---------- */
 function buildBook(start = 0) {
   if (flip) { try { flip.destroy(); } catch (_) {} flip = null; }
   els.book.innerHTML = "";
@@ -292,7 +653,7 @@ function buildBook(start = 0) {
     startPage: start,
   });
   flip.loadFromImages(urls);
-  flip.on("flip", (e) => updateUi(e.data));
+  flip.on("flip", (e) => { updateUi(e.data); rememberPage(e.data); });
 
   const isNarrow = window.matchMedia("(max-width: 640px)").matches;
   els.total.textContent = urls.length;
@@ -304,17 +665,28 @@ function buildBook(start = 0) {
   updateUi(start);
 }
 
+function rememberPage(index) {
+  if (!currentId) return;
+  const id = currentId;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const b = library.find((x) => x.id === id);
+    if (b) b.last = index;
+    dbPatch(id, { last: index }).catch(() => {});
+  }, 600);
+}
+
 function setMode(m) {
   if (mode === m) return;
   mode = m;
-  try { localStorage.setItem("flipMode", String(m)); } catch (_) {}
+  lsSet("flipMode", String(m));
   if (flip) buildBook(flip.getCurrentPageIndex());
 }
 els.m1.addEventListener("click", () => setMode(1));
 els.m2.addEventListener("click", () => setMode(2));
 
 // Mode 1 lembar dihitung dari lebar layar, jadi dibangun ulang saat layar berputar/berubah ukuran
-let lastW = window.innerWidth, resizeTimer;
+let lastW = window.innerWidth;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
@@ -338,13 +710,26 @@ function cleanup() {
   urls = [];
 }
 
-function showLoading(on, text, p) {
-  els.loading.classList.toggle("hide", !on);
-  if (text) els.loadText.textContent = text;
-  if (typeof p === "number") els.progress.style.width = (p * 100) + "%";
+/* ---------- Kembali ke rak ---------- */
+function leaveReader() {
+  clearTimeout(saveTimer);
+  hideBar();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  setImmersive(false);
+  cleanup();
+  currentId = null;
+  body.dataset.view = "library";
+  els.title.textContent = "Rak Buku";
+  renderLibrary();
 }
+function exitReader() {
+  if (history.state && history.state.reader) history.back();   // popstate akan memanggil leaveReader
+  else leaveReader();
+}
+els.back.addEventListener("click", exitReader);
+window.addEventListener("popstate", () => { if (body.dataset.view === "reader") leaveReader(); });
 
-/* ---------- Kontrol ---------- */
+/* ---------- Kontrol baca ---------- */
 els.prev.addEventListener("click", () => flip && flip.flipPrev());
 els.next.addEventListener("click", () => flip && flip.flipNext());
 
@@ -361,58 +746,6 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Home") flip.flip(0);
   if (e.key === "End") flip.flip(flip.getPageCount() - 1);
 });
-
-/* ---------- Layar penuh ---------- */
-let barTimer, hintTimer;
-const body = document.body;
-const fsLabel = (on) => { els.fs.innerHTML = on ? '✕ <span class="lbl">Keluar</span>' : '⛶ <span class="lbl">Layar penuh</span>'; };
-
-function showBar() {
-  body.classList.add("show-bar");
-  clearTimeout(barTimer);
-  barTimer = setTimeout(hideBar, 4000);
-}
-function hideBar() { clearTimeout(barTimer); body.classList.remove("show-bar"); }
-function toggleBar() { body.classList.contains("show-bar") ? hideBar() : showBar(); }
-
-function setImmersive(on) {
-  if (body.classList.contains("immersive") === on) return;
-  body.classList.toggle("immersive", on);
-  hideBar();
-  fsLabel(on);
-  requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));   // ukur ulang buku
-  if (on) {
-    const h = $("hint");
-    h.classList.add("on"); clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => h.classList.remove("on"), 3000);
-  }
-}
-
-els.fs.addEventListener("click", () => {
-  const el = document.documentElement;
-  if (body.classList.contains("immersive")) {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    setImmersive(false);
-  } else {
-    // iPhone Safari tidak punya Fullscreen API: tetap masuk mode tanpa toolbar
-    const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (req) { try { const r = req.call(el); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
-    setImmersive(true);
-  }
-});
-// Keluar lewat tombol Esc / gestur sistem
-document.addEventListener("fullscreenchange", () => setImmersive(!!document.fullscreenElement));
-
-// Di komputer: arahkan mouse ke tepi atas untuk memunculkan toolbar
-document.addEventListener("mousemove", (e) => {
-  if (!body.classList.contains("immersive")) return;
-  if (e.clientY < 48) showBar();
-});
-
-// Label "Buka PDF" bisa diaktifkan dengan keyboard
-document.querySelectorAll('label.btn').forEach((l) => l.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); els.file.click(); }
-}));
 
 /* ---------- Sentuhan (iPad/HP): geser atau ketuk sisi halaman ---------- */
 const stage = document.querySelector("main");
@@ -441,17 +774,77 @@ stage.addEventListener("touchend", (e) => {
   const dx = t.clientX - t0.x, dy = t.clientY - t0.y;
   t0 = null;
   if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    hideBar();
     dx < 0 ? flip.flipNext() : flip.flipPrev();
   } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
     const r = stage.getBoundingClientRect();
     const rel = (t.clientX - r.left) / r.width;
     if (rel < 0.35) { hideBar(); flip.flipPrev(); }
     else if (rel > 0.65) { hideBar(); flip.flipNext(); }
-    else if (document.body.classList.contains("immersive")) toggleBar();
+    else if (body.classList.contains("immersive")) toggleBar();
   }
 }, { capture: true, passive: false });
 
 stage.addEventListener("touchcancel", () => { t0 = null; }, { capture: true });
+
+/* ---------- Layar penuh ---------- */
+const fsLabel = (on) => { els.fs.innerHTML = on ? '✕ <span class="lbl">Keluar</span>' : '⛶ <span class="lbl">Layar penuh</span>'; };
+
+function showBar() {
+  body.classList.add("show-bar");
+  clearTimeout(barTimer);
+  barTimer = setTimeout(hideBar, 4000);
+}
+function hideBar() { clearTimeout(barTimer); body.classList.remove("show-bar"); }
+function toggleBar() { body.classList.contains("show-bar") ? hideBar() : showBar(); }
+
+function setImmersive(on) {
+  if (body.classList.contains("immersive") === on) return;
+  body.classList.toggle("immersive", on);
+  hideBar();
+  fsLabel(on);
+  requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));   // ukur ulang buku
+  if (on) toast("Ketuk bagian tengah untuk menampilkan menu");
+}
+
+els.fs.addEventListener("click", () => {
+  const elx = document.documentElement;
+  if (body.classList.contains("immersive")) {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setImmersive(false);
+  } else {
+    // iPhone Safari tidak punya Fullscreen API: tetap masuk mode tanpa toolbar
+    const req = elx.requestFullscreen || elx.webkitRequestFullscreen;
+    if (req) { try { const r = req.call(elx); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
+    setImmersive(true);
+  }
+});
+document.addEventListener("fullscreenchange", () => setImmersive(!!document.fullscreenElement));
+
+// Di komputer: arahkan mouse ke tepi atas untuk memunculkan toolbar
+document.addEventListener("mousemove", (e) => {
+  if (!body.classList.contains("immersive")) return;
+  if (e.clientY < 48) showBar();
+});
+
+// Label "Tambah PDF" bisa diaktifkan dengan keyboard
+document.querySelectorAll("label.btn").forEach((l) => l.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); els.files.click(); }
+}));
+
+/* ---------- Mulai ---------- */
+(async function init() {
+  libView = lsGet("flipView") === "list" ? "list" : "shelf";
+  renderLibrary();
+  try {
+    library = await dbAll();
+  } catch (e) {
+    console.error(e);
+    toast("Penyimpanan browser tidak tersedia. Rak tidak bisa menyimpan buku.", 6000);
+  }
+  renderLibrary();
+  openFromQuery();
+})();
 </script>
 </body>
 </html>
