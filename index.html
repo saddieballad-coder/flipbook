@@ -52,6 +52,11 @@
     width: 56px; text-align: center; background: rgba(255,255,255,.06);
     border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px;
   }
+  .seg { display: flex; }
+  .seg .btn { border-radius: 0; padding: 7px 12px; }
+  .seg .btn:first-child { border-radius: 8px 0 0 8px; }
+  .seg .btn:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+  .seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
   .hide { display: none !important; }
 
   /* Stage */
@@ -104,6 +109,10 @@
     <input id="pageInput" type="number" min="1" value="1" aria-label="Nomor halaman">
     <span>/ <span id="total">0</span></span>
   </div>
+  <div class="seg hide" id="modeSeg" role="group" aria-label="Mode tampilan">
+    <button class="btn" id="m1" aria-pressed="false" title="Tampilan 1 lembar">1 <span class="lbl">lembar</span></button>
+    <button class="btn" id="m2" aria-pressed="false" title="Tampilan 2 lembar">2 <span class="lbl">lembar</span></button>
+  </div>
   <button class="btn hide" id="fs" title="Layar penuh" aria-label="Layar penuh">⛶ <span class="lbl">Layar penuh</span></button>
   <label class="btn primary" for="file" tabindex="0">Buka PDF</label>
   <input id="file" type="file" accept="application/pdf" class="hide">
@@ -138,12 +147,15 @@ const TARGET_HEIGHT = 1400;     // tinggi render tiap halaman (piksel)
 
 let flip = null;
 let urls = [];
+let dims = { w: 0, h: 0 };
+let mode = null;   // 1 = satu lembar, 2 = dua lembar
 
 const els = {
   file: $("file"), drop: $("drop"), err: $("err"), loading: $("loading"),
   progress: $("progress"), loadText: $("loadText"), book: $("book"),
   prev: $("prev"), next: $("next"), pager: $("pager"), pageInput: $("pageInput"),
   total: $("total"), title: $("title"), fs: $("fs"),
+  seg: $("modeSeg"), m1: $("m1"), m2: $("m2"),
 };
 
 /* ---------- Muat file ---------- */
@@ -196,7 +208,13 @@ async function openPdf(source) {
     }
 
     els.title.textContent = source instanceof File ? source.name.replace(/\.pdf$/i, "") : "Flipbook PDF";
-    buildBook(urls, vp1.width, vp1.height);
+    dims = { w: vp1.width, h: vp1.height };
+    if (!mode) {
+      let saved = null;
+      try { saved = parseInt(localStorage.getItem("flipMode"), 10); } catch (_) {}
+      mode = (saved === 1 || saved === 2) ? saved : (window.innerWidth < 700 ? 1 : 2);
+    }
+    buildBook(0);
     els.drop.classList.add("hide");
   } catch (e) {
     console.error(e);
@@ -226,33 +244,64 @@ async function renderPage(pdf, n, ratio) {
 }
 
 /* ---------- Buku ---------- */
-function buildBook(images, pw, ph) {
-  const isMobile = window.matchMedia("(max-width: 640px)").matches;
-  flip = new St.PageFlip(els.book, {
-    width: Math.round(pw),
-    height: Math.round(ph),
+function buildBook(start = 0) {
+  if (flip) { try { flip.destroy(); } catch (_) {} flip = null; }
+  els.book.innerHTML = "";
+  const host = document.createElement("div");      // destroy() menghapus elemen ini, jadi dibuat ulang tiap build
+  host.style.cssText = "width:100%;height:100%";
+  els.book.appendChild(host);
+
+  const cw = els.book.clientWidth || window.innerWidth;
+  const single = mode === 1;
+  const minW = single ? Math.floor(cw / 2) + 1 : 100;   // trik: lebar < 2x minWidth => mode satu halaman
+
+  flip = new St.PageFlip(host, {
+    width: Math.round(dims.w),
+    height: Math.round(dims.h),
     size: "stretch",
-    minWidth: 240, maxWidth: 1100,
+    minWidth: minW, maxWidth: Math.max(1100, minW + 1),
     minHeight: 320, maxHeight: 1600,
     maxShadowOpacity: 0.5,
     showCover: true,
     drawShadow: true,
     flippingTime: 800,
-    usePortrait: true,          // satu halaman di layar sempit
+    usePortrait: single,
     mobileScrollSupport: false,
     autoSize: true,
-    startPage: 0,
+    startPage: start,
   });
-  flip.loadFromImages(images);
+  flip.loadFromImages(urls);
   flip.on("flip", (e) => updateUi(e.data));
-  flip.on("init", () => updateUi(0));
 
-  els.total.textContent = images.length;
-  els.pageInput.max = images.length;
-  [els.pager, els.fs].forEach((x) => x.classList.remove("hide"));
-  if (!isMobile) [els.prev, els.next].forEach((x) => x.classList.remove("hide"));
-  updateUi(0);
+  const isNarrow = window.matchMedia("(max-width: 640px)").matches;
+  els.total.textContent = urls.length;
+  els.pageInput.max = urls.length;
+  [els.pager, els.fs, els.seg].forEach((x) => x.classList.remove("hide"));
+  if (!isNarrow) [els.prev, els.next].forEach((x) => x.classList.remove("hide"));
+  els.m1.setAttribute("aria-pressed", String(single));
+  els.m2.setAttribute("aria-pressed", String(!single));
+  updateUi(start);
 }
+
+function setMode(m) {
+  if (mode === m) return;
+  mode = m;
+  try { localStorage.setItem("flipMode", String(m)); } catch (_) {}
+  if (flip) buildBook(flip.getCurrentPageIndex());
+}
+els.m1.addEventListener("click", () => setMode(1));
+els.m2.addEventListener("click", () => setMode(2));
+
+// Mode 1 lembar dihitung dari lebar layar, jadi dibangun ulang saat layar berputar/berubah ukuran
+let lastW = window.innerWidth, resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!flip || mode !== 1 || window.innerWidth === lastW) { lastW = window.innerWidth; return; }
+    lastW = window.innerWidth;
+    buildBook(flip.getCurrentPageIndex());
+  }, 300);
+});
 
 function updateUi(index) {
   const total = flip.getPageCount();
