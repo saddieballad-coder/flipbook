@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Flipbook PDF</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --desk: #2c3b4b;
+    --desk-deep: #213040;
+    --bar: #1b2836;
+    --ink: #eef2f5;
+    --muted: #9fb0bf;
+    --accent: #8fd1b6;
+    --accent-ink: #12302a;
+    --line: rgba(255,255,255,.12);
+    --bar-h: 56px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(1200px 700px at 50% 40%, var(--desk), var(--desk-deep));
+    color: var(--ink);
+    font: 400 15px/1.5 "IBM Plex Sans", system-ui, sans-serif;
+    display: flex; flex-direction: column; overflow: hidden;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* Toolbar */
+  header {
+    height: var(--bar-h); flex: none; display: flex; align-items: center; gap: 12px;
+    padding: 0 16px; background: var(--bar); border-bottom: 1px solid var(--line);
+  }
+  header h1 { font: 600 20px "Newsreader", serif; margin: 0 auto 0 0; letter-spacing: .2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .btn {
+    background: transparent; border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 12px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    transition: background .15s, border-color .15s;
+  }
+  .btn:hover:not(:disabled) { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.25); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+  .btn.primary:hover { background: #a3dcc5; }
+  .pager { display: flex; align-items: center; gap: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pager input {
+    width: 56px; text-align: center; background: rgba(255,255,255,.06);
+    border: 1px solid var(--line); border-radius: 8px; padding: 6px 4px;
+  }
+  .seg { display: flex; }
+  .seg .btn { border-radius: 0; padding: 7px 12px; }
+  .seg .btn:first-child { border-radius: 8px 0 0 8px; }
+  .seg .btn:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
+  .seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+  .hide { display: none !important; }
+
+  /* Stage */
+  main { flex: 1; min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 20px; }
+  #book { width: 100%; height: 100%; }
+  main, #book { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .stf__parent { margin: 0 auto; }
+  .page-img { width: 100%; height: 100%; display: block; background: #fff; }
+
+  .nav {
+    position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 72px;
+    border-radius: 10px; border: 1px solid var(--line); background: rgba(27,40,54,.7);
+    cursor: pointer; font-size: 22px; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px); z-index: 5;
+  }
+  .nav:hover:not(:disabled) { background: rgba(27,40,54,.95); }
+  .nav:disabled { opacity: .25; cursor: default; }
+  #prev { left: 8px; } #next { right: 8px; }
+
+  /* Empty state */
+  #drop {
+    position: absolute; inset: 20px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; text-align: center; border: 2px dashed rgba(255,255,255,.22); border-radius: 18px;
+    transition: border-color .15s, background .15s; padding: 24px;
+  }
+  #drop.over { border-color: var(--accent); background: rgba(143,209,182,.08); }
+  #drop h2 { font: 600 30px/1.2 "Newsreader", serif; margin: 0; }
+  #drop p { margin: 0; color: var(--muted); max-width: 40ch; }
+  #err { color: #ffb4a8; min-height: 1.4em; }
+
+  /* Loading */
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(33,48,64,.9); z-index: 10; }
+  .bar { width: min(320px, 70vw); height: 6px; border-radius: 6px; background: rgba(255,255,255,.12); overflow: hidden; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .1s; }
+
+  @media (max-width: 640px) {
+    header { padding: 0 10px; gap: 8px; }
+    header h1 { font-size: 17px; }
+    .btn .lbl { display: none; }
+    main { padding: 10px 0; }
+    .nav { display: none; }
+    #drop h2 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Flipbook PDF</h1>
+  <div class="pager hide" id="pager">
+    <input id="pageInput" type="number" min="1" value="1" aria-label="Nomor halaman">
+    <span>/ <span id="total">0</span></span>
+  </div>
+  <div class="seg hide" id="modeSeg" role="group" aria-label="Mode tampilan">
+    <button class="btn" id="m1" aria-pressed="false" title="Tampilan 1 lembar">1 <span class="lbl">lembar</span></button>
+    <button class="btn" id="m2" aria-pressed="false" title="Tampilan 2 lembar">2 <span class="lbl">lembar</span></button>
+  </div>
+  <button class="btn hide" id="fs" title="Layar penuh" aria-label="Layar penuh">⛶ <span class="lbl">Layar penuh</span></button>
+  <label class="btn primary" for="file" tabindex="0">Buka PDF</label>
+  <input id="file" type="file" accept="application/pdf" class="hide">
+</header>
+
+<main>
+  <div id="book"></div>
+  <button class="nav hide" id="prev" aria-label="Halaman sebelumnya">‹</button>
+  <button class="nav hide" id="next" aria-label="Halaman berikutnya">›</button>
+
+  <div id="drop">
+    <h2>Buka PDF seperti membuka buku</h2>
+    <p>Seret file PDF ke sini, atau pilih dari perangkat. File diproses di browser dan tidak diunggah ke server.</p>
+    <label class="btn primary" for="file">Pilih file PDF</label>
+    <div id="err" role="alert"></div>
+  </div>
+
+  <div id="loading" class="hide">
+    <div id="loadText">Menyiapkan halaman…</div>
+    <div class="bar"><i id="progress"></i></div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const $ = (id) => document.getElementById(id);
+const MAX_PAGES = 300;          // batas aman supaya memori browser tidak habis
+const TARGET_HEIGHT = 1400;     // tinggi render tiap halaman (piksel)
+
+let flip = null;
+let urls = [];
+let dims = { w: 0, h: 0 };
+let mode = null;   // 1 = satu lembar, 2 = dua lembar
+
+const els = {
+  file: $("file"), drop: $("drop"), err: $("err"), loading: $("loading"),
+  progress: $("progress"), loadText: $("loadText"), book: $("book"),
+  prev: $("prev"), next: $("next"), pager: $("pager"), pageInput: $("pageInput"),
+  total: $("total"), title: $("title"), fs: $("fs"),
+  seg: $("modeSeg"), m1: $("m1"), m2: $("m2"),
+};
+
+/* ---------- Muat file ---------- */
+els.file.addEventListener("change", (e) => {
+  const f = e.target.files[0];
+  if (f) openPdf(f);
+  e.target.value = "";
+});
+
+["dragenter", "dragover"].forEach((t) => document.addEventListener(t, (e) => {
+  e.preventDefault(); els.drop.classList.add("over");
+}));
+["dragleave", "drop"].forEach((t) => document.addEventListener(t, (e) => {
+  e.preventDefault(); els.drop.classList.remove("over");
+}));
+document.addEventListener("drop", (e) => {
+  const f = e.dataTransfer.files[0];
+  if (f) openPdf(f);
+});
+
+// Opsional: /?pdf=https://contoh.com/buku.pdf (server PDF harus mengizinkan CORS)
+const qp = new URLSearchParams(location.search).get("pdf");
+if (qp) openPdf(qp);
+
+async function openPdf(source) {
+  els.err.textContent = "";
+  try {
+    if (source instanceof File && source.type !== "application/pdf" && !/\.pdf$/i.test(source.name)) {
+      throw new Error("File harus berformat PDF.");
+    }
+    showLoading(true, "Membaca PDF…", 0);
+
+    const data = source instanceof File ? await source.arrayBuffer() : source;
+    const task = pdfjsLib.getDocument(source instanceof File ? { data } : { url: data });
+    const pdf = await task.promise;
+
+    if (pdf.numPages > MAX_PAGES) {
+      throw new Error(`PDF punya ${pdf.numPages} halaman. Batas saat ini ${MAX_PAGES} halaman.`);
+    }
+
+    const first = await pdf.getPage(1);
+    const vp1 = first.getViewport({ scale: 1 });
+    const ratio = vp1.width / vp1.height;
+
+    cleanup();
+    urls = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      urls.push(await renderPage(pdf, i, ratio));
+      showLoading(true, `Menyiapkan halaman ${i} dari ${pdf.numPages}…`, i / pdf.numPages);
+    }
+
+    els.title.textContent = source instanceof File ? source.name.replace(/\.pdf$/i, "") : "Flipbook PDF";
+    dims = { w: vp1.width, h: vp1.height };
+    if (!mode) {
+      let saved = null;
+      try { saved = parseInt(localStorage.getItem("flipMode"), 10); } catch (_) {}
+      mode = (saved === 1 || saved === 2) ? saved : (window.innerWidth < 700 ? 1 : 2);
+    }
+    buildBook(0);
+    els.drop.classList.add("hide");
+  } catch (e) {
+    console.error(e);
+    els.err.textContent = e.message || "Gagal membuka PDF.";
+    els.drop.classList.remove("hide");
+  } finally {
+    showLoading(false);
+  }
+}
+
+async function renderPage(pdf, n, ratio) {
+  const page = await pdf.getPage(n);
+  const base = page.getViewport({ scale: 1 });
+  const scale = Math.min(TARGET_HEIGHT / base.height, 3);
+  const vp = page.getViewport({ scale });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(vp.width);
+  canvas.height = Math.round(vp.height);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport: vp }).promise;
+  page.cleanup();
+  const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.88));
+  canvas.width = canvas.height = 0;
+  return URL.createObjectURL(blob);
+}
+
+/* ---------- Buku ---------- */
+function buildBook(start = 0) {
+  if (flip) { try { flip.destroy(); } catch (_) {} flip = null; }
+  els.book.innerHTML = "";
+  const host = document.createElement("div");      // destroy() menghapus elemen ini, jadi dibuat ulang tiap build
+  host.style.cssText = "width:100%;height:100%";
+  els.book.appendChild(host);
+
+  const cw = els.book.clientWidth || window.innerWidth;
+  const single = mode === 1;
+  const minW = single ? Math.floor(cw / 2) + 1 : 100;   // trik: lebar < 2x minWidth => mode satu halaman
+
+  flip = new St.PageFlip(host, {
+    width: Math.round(dims.w),
+    height: Math.round(dims.h),
+    size: "stretch",
+    minWidth: minW, maxWidth: Math.max(1100, minW + 1),
+    minHeight: 320, maxHeight: 1600,
+    maxShadowOpacity: 0.5,
+    showCover: true,
+    drawShadow: true,
+    flippingTime: 800,
+    usePortrait: single,
+    mobileScrollSupport: false,
+    autoSize: true,
+    startPage: start,
+  });
+  flip.loadFromImages(urls);
+  flip.on("flip", (e) => updateUi(e.data));
+
+  const isNarrow = window.matchMedia("(max-width: 640px)").matches;
+  els.total.textContent = urls.length;
+  els.pageInput.max = urls.length;
+  [els.pager, els.fs, els.seg].forEach((x) => x.classList.remove("hide"));
+  if (!isNarrow) [els.prev, els.next].forEach((x) => x.classList.remove("hide"));
+  els.m1.setAttribute("aria-pressed", String(single));
+  els.m2.setAttribute("aria-pressed", String(!single));
+  updateUi(start);
+}
+
+function setMode(m) {
+  if (mode === m) return;
+  mode = m;
+  try { localStorage.setItem("flipMode", String(m)); } catch (_) {}
+  if (flip) buildBook(flip.getCurrentPageIndex());
+}
+els.m1.addEventListener("click", () => setMode(1));
+els.m2.addEventListener("click", () => setMode(2));
+
+// Mode 1 lembar dihitung dari lebar layar, jadi dibangun ulang saat layar berputar/berubah ukuran
+let lastW = window.innerWidth, resizeTimer;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (!flip || mode !== 1 || window.innerWidth === lastW) { lastW = window.innerWidth; return; }
+    lastW = window.innerWidth;
+    buildBook(flip.getCurrentPageIndex());
+  }, 300);
+});
+
+function updateUi(index) {
+  const total = flip.getPageCount();
+  els.pageInput.value = index + 1;
+  els.prev.disabled = index <= 0;
+  els.next.disabled = index >= total - 1;
+}
+
+function cleanup() {
+  if (flip) { try { flip.destroy(); } catch (_) {} flip = null; }
+  els.book.innerHTML = "";
+  urls.forEach((u) => URL.revokeObjectURL(u));
+  urls = [];
+}
+
+function showLoading(on, text, p) {
+  els.loading.classList.toggle("hide", !on);
+  if (text) els.loadText.textContent = text;
+  if (typeof p === "number") els.progress.style.width = (p * 100) + "%";
+}
+
+/* ---------- Kontrol ---------- */
+els.prev.addEventListener("click", () => flip && flip.flipPrev());
+els.next.addEventListener("click", () => flip && flip.flipNext());
+
+els.pageInput.addEventListener("change", () => {
+  if (!flip) return;
+  const n = Math.min(Math.max(parseInt(els.pageInput.value, 10) || 1, 1), flip.getPageCount());
+  flip.flip(n - 1);
+});
+
+document.addEventListener("keydown", (e) => {
+  if (!flip || e.target === els.pageInput) return;
+  if (e.key === "ArrowRight" || e.key === "PageDown") flip.flipNext();
+  if (e.key === "ArrowLeft" || e.key === "PageUp") flip.flipPrev();
+  if (e.key === "Home") flip.flip(0);
+  if (e.key === "End") flip.flip(flip.getPageCount() - 1);
+});
+
+els.fs.addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.();
+});
+
+// Label "Buka PDF" bisa diaktifkan dengan keyboard
+document.querySelectorAll('label.btn').forEach((l) => l.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); els.file.click(); }
+}));
+
+/* ---------- Sentuhan (iPad/HP): geser atau ketuk sisi halaman ---------- */
+const stage = document.querySelector("main");
+let t0 = null;
+
+stage.addEventListener("touchstart", (e) => {
+  if (!flip || e.target.closest(".nav")) { t0 = null; return; }
+  e.stopPropagation();                      // cegah library membaca sentuhan
+  if (e.touches.length === 1) {
+    t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  } else { t0 = null; }
+}, { capture: true, passive: true });
+
+stage.addEventListener("touchmove", (e) => {
+  if (!flip || e.target.closest(".nav")) return;
+  e.stopPropagation();
+  if (e.cancelable) e.preventDefault();
+}, { capture: true, passive: false });
+
+stage.addEventListener("touchend", (e) => {
+  if (!flip || e.target.closest(".nav")) return;
+  e.stopPropagation();
+  if (e.cancelable) e.preventDefault();     // cegah klik palsu dari iOS
+  if (!t0) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+  t0 = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+    dx < 0 ? flip.flipNext() : flip.flipPrev();
+  } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+    const r = stage.getBoundingClientRect();
+    const rel = (t.clientX - r.left) / r.width;
+    if (rel < 0.35) flip.flipPrev();
+    else if (rel > 0.65) flip.flipNext();
+  }
+}, { capture: true, passive: false });
+
+stage.addEventListener("touchcancel", () => { t0 = null; }, { capture: true });
+</script>
+</body>
+</html>
