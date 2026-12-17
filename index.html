@@ -57,6 +57,25 @@
   .seg .btn:first-child { border-radius: 8px 0 0 8px; }
   .seg .btn:last-child { border-radius: 0 8px 8px 0; border-left: 0; }
   .seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+
+  /* Mode layar penuh: toolbar tersembunyi, muncul saat bagian tengah diketuk */
+  body.immersive { padding-top: 0; }
+  body.immersive header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    height: calc(var(--bar-h) + env(safe-area-inset-top, 0px));
+    padding-top: env(safe-area-inset-top, 0px);
+    transform: translateY(-110%); transition: transform .22s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  body.immersive.show-bar header { transform: translateY(0); }
+  #hint {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+    background: rgba(27,40,54,.92); border: 1px solid var(--line); border-radius: 999px;
+    padding: 8px 16px; font-size: 14px; color: var(--ink); z-index: 30;
+    opacity: 0; pointer-events: none; transition: opacity .3s;
+  }
+  #hint.on { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { body.immersive header, #hint { transition: none; } }
   .hide { display: none !important; }
 
   /* Stage */
@@ -135,6 +154,8 @@
     <div class="bar"><i id="progress"></i></div>
   </div>
 </main>
+
+<div id="hint" role="status">Ketuk bagian tengah untuk menampilkan menu</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
@@ -341,9 +362,51 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "End") flip.flip(flip.getPageCount() - 1);
 });
 
+/* ---------- Layar penuh ---------- */
+let barTimer, hintTimer;
+const body = document.body;
+const fsLabel = (on) => { els.fs.innerHTML = on ? '✕ <span class="lbl">Keluar</span>' : '⛶ <span class="lbl">Layar penuh</span>'; };
+
+function showBar() {
+  body.classList.add("show-bar");
+  clearTimeout(barTimer);
+  barTimer = setTimeout(hideBar, 4000);
+}
+function hideBar() { clearTimeout(barTimer); body.classList.remove("show-bar"); }
+function toggleBar() { body.classList.contains("show-bar") ? hideBar() : showBar(); }
+
+function setImmersive(on) {
+  if (body.classList.contains("immersive") === on) return;
+  body.classList.toggle("immersive", on);
+  hideBar();
+  fsLabel(on);
+  requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));   // ukur ulang buku
+  if (on) {
+    const h = $("hint");
+    h.classList.add("on"); clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => h.classList.remove("on"), 3000);
+  }
+}
+
 els.fs.addEventListener("click", () => {
-  if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen?.();
+  const el = document.documentElement;
+  if (body.classList.contains("immersive")) {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    setImmersive(false);
+  } else {
+    // iPhone Safari tidak punya Fullscreen API: tetap masuk mode tanpa toolbar
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) { try { const r = req.call(el); if (r && r.catch) r.catch(() => {}); } catch (_) {} }
+    setImmersive(true);
+  }
+});
+// Keluar lewat tombol Esc / gestur sistem
+document.addEventListener("fullscreenchange", () => setImmersive(!!document.fullscreenElement));
+
+// Di komputer: arahkan mouse ke tepi atas untuk memunculkan toolbar
+document.addEventListener("mousemove", (e) => {
+  if (!body.classList.contains("immersive")) return;
+  if (e.clientY < 48) showBar();
 });
 
 // Label "Buka PDF" bisa diaktifkan dengan keyboard
@@ -382,8 +445,9 @@ stage.addEventListener("touchend", (e) => {
   } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
     const r = stage.getBoundingClientRect();
     const rel = (t.clientX - r.left) / r.width;
-    if (rel < 0.35) flip.flipPrev();
-    else if (rel > 0.65) flip.flipNext();
+    if (rel < 0.35) { hideBar(); flip.flipPrev(); }
+    else if (rel > 0.65) { hideBar(); flip.flipNext(); }
+    else if (document.body.classList.contains("immersive")) toggleBar();
   }
 }, { capture: true, passive: false });
 
