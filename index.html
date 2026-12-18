@@ -6,7 +6,7 @@
 <title>Rak Buku PDF</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Cinzel:wght@500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
 <style>
   :root {
     --desk: #2c3b4b;
@@ -89,6 +89,56 @@
     box-shadow: 0 -1px 0 rgba(255,255,255,.18) inset, 0 10px 14px -6px rgba(0,0,0,.65);
   }
   .shelf-row + .shelf-row { margin-top: 2px; }
+  .shelf-sec + .shelf-sec { margin-top: 28px; }
+
+  /* Papan nama rak (huruf Latin klasik) */
+  .crown {
+    position: relative; display: flex; align-items: center; justify-content: center; gap: 14px;
+    padding: 9px 46px; background: linear-gradient(#93714c, #6e5238);
+    border-bottom: 2px solid rgba(0,0,0,.4); box-shadow: inset 0 1px 0 rgba(255,255,255,.18);
+  }
+  .crown::before, .crown::after { content: ""; flex: 1 1 0; max-width: 130px; height: 1px; background: linear-gradient(90deg, transparent, #e9d3a2 75%); }
+  .crown::after { background: linear-gradient(270deg, transparent, #e9d3a2 75%); }
+  .crown .name {
+    display: inline-flex; align-items: center; gap: 10px; background: none; border: 0; cursor: pointer;
+    padding: 4px 10px; border-radius: 6px; max-width: 100%;
+    font: 600 18px/1.2 "Cinzel", "Trajan Pro", Georgia, serif; letter-spacing: .16em; text-transform: uppercase;
+    color: #f3e3c3; text-shadow: 0 1px 0 rgba(255,255,255,.22), 0 -1px 0 rgba(0,0,0,.55);
+  }
+  .crown .name:hover { background: rgba(0,0,0,.18); }
+  .crown .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .crown .pen { font: 400 14px/1 "IBM Plex Sans", sans-serif; letter-spacing: 0; text-shadow: none; opacity: .65; }
+  .name-input {
+    font: 600 18px/1.2 "Cinzel", Georgia, serif; letter-spacing: .16em; text-transform: uppercase; text-align: center;
+    color: #2b1d10; background: #f3e3c3; border: 1px solid #c9ad7c; border-radius: 6px; padding: 4px 10px; width: min(340px, 70%);
+  }
+  .crown .cnt { position: absolute; right: 12px; font: 500 12px "IBM Plex Sans", sans-serif; letter-spacing: .04em; color: rgba(243,227,195,.78); }
+  .crown-x {
+    position: absolute; left: 10px; width: 26px; height: 26px; border-radius: 50%; padding: 0; cursor: pointer;
+    border: 1px solid rgba(243,227,195,.35); background: rgba(0,0,0,.2); color: #f3e3c3; font-size: 12px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .crown-x:hover { border-color: var(--danger); color: var(--danger); }
+  .add-shelf { margin-top: 22px; display: flex; justify-content: center; }
+
+  /* Pindah rak */
+  #sheet { position: fixed; inset: 0; z-index: 70; background: rgba(10,16,22,.6); display: flex; align-items: flex-end; justify-content: center; padding: 16px; }
+  .sheet-card { width: min(420px, 100%); max-height: 80vh; overflow: auto; background: var(--bar); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+  .sheet-card h2 { font: 600 16px/1.3 "Cinzel", Georgia, serif; letter-spacing: .06em; margin: 0 0 12px; word-break: break-word; }
+  .sheet-item { display: block; width: 100%; text-align: left; margin-bottom: 8px; }
+  @media (min-width: 641px) { #sheet { align-items: center; } }
+
+  /* Lipatan tengah buku (bayangan jilidan) */
+  .gutter { position: absolute; top: 0; bottom: 0; width: 15%; pointer-events: none; }
+  .pg.lp .gutter {
+    right: 0;
+    background: linear-gradient(to left, rgba(0,0,0,.5) 0, rgba(0,0,0,.5) 1px, rgba(0,0,0,.26) 1.2%, rgba(0,0,0,.10) 6%, rgba(0,0,0,.035) 11%, transparent 100%);
+  }
+  .pg.rp .gutter {
+    left: 0;
+    background: linear-gradient(to right, rgba(0,0,0,.5) 0, rgba(0,0,0,.5) 1px, rgba(0,0,0,.26) 1.2%, rgba(0,0,0,.10) 6%, rgba(0,0,0,.035) 11%, transparent 100%);
+  }
+  .single .pg .gutter { left: 0; right: auto; width: 7%; background: linear-gradient(to right, rgba(0,0,0,.34), rgba(0,0,0,.1) 35%, transparent); }
 
   .slot { position: relative; width: var(--bw); height: var(--bh); flex: none; display: flex; align-items: flex-end; justify-content: center; }
   .cover {
@@ -114,14 +164,16 @@
     background: linear-gradient(transparent, rgba(10,18,26,.9));
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word;
   }
-  .del {
+  .del, .mv {
     position: absolute; top: 4px; right: 4px; z-index: 3; width: 28px; height: 28px; border-radius: 50%;
     border: 1px solid var(--line); background: rgba(27,40,54,.92); cursor: pointer; opacity: 0; transition: opacity .15s;
     display: flex; align-items: center; justify-content: center; font-size: 13px; padding: 0;
   }
-  .slot:hover .del, .slot:focus-within .del { opacity: 1; }
+  .mv { right: auto; left: 4px; }
+  .slot:hover .del, .slot:focus-within .del, .slot:hover .mv, .slot:focus-within .mv { opacity: 1; }
   .del:hover { border-color: var(--danger); color: var(--danger); }
-  @media (hover: none) { .del { opacity: .9; } }
+  .mv:hover { border-color: var(--accent); color: var(--accent); }
+  @media (hover: none) { .del, .mv { opacity: .9; } }
 
   .add-slot {
     width: calc(var(--bw) * .78); height: calc(var(--bh) * .82); border-radius: 4px 8px 8px 4px;
@@ -220,6 +272,10 @@
     .slots { gap: 12px; padding: 22px 14px 0; }
     main { padding: 10px 0; }
     .nav { display: none; }
+    .crown { padding: 8px 36px; }
+    .crown .name, .name-input { font-size: 15px; letter-spacing: .1em; }
+    .name-input { font-size: 16px; }
+    .crown .cnt { display: none; }
     #zoomSeg { display: none !important; }
   }
 </style>
@@ -294,6 +350,14 @@
     <button class="tbtn" id="dUndo" aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg></button>
     <button class="tbtn" id="dClear" aria-label="Hapus semua coretan di halaman ini" title="Hapus semua coretan di halaman ini"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
     <button class="tbtn done" id="dDone" aria-label="Selesai mencoret"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Selesai</button>
+  </div>
+</div>
+
+<div id="sheet" class="hide" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-card">
+    <h2 id="sheetTitle">Pindahkan ke rak</h2>
+    <div id="sheetList"></div>
+    <button class="btn" id="sheetCancel" type="button">Batal</button>
   </div>
 </div>
 
@@ -416,10 +480,12 @@ async function dbClear() {
 els.files.addEventListener("change", (e) => {
   const list = [...e.target.files];
   e.target.value = "";
-  if (list.length) addFiles(list);
+  const target = pendingShelf;
+  pendingShelf = null;
+  if (list.length) addFiles(list, target);
 });
 
-async function addFiles(all) {
+async function addFiles(all, shelfId) {
   const files = all.filter(isPdf);
   if (!files.length) { toast("Pilih file berformat PDF."); return; }
   const failed = [];
@@ -441,7 +507,7 @@ async function addFiles(all) {
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
       const meta = {
         id: newId(), name: f.name.replace(/\.pdf$/i, ""), pages: pdf.numPages,
-        size: f.size, added: t0 + i, last: 0, thumb: canvas.toDataURL("image/jpeg", 0.8),
+        size: f.size, added: t0 + i, last: 0, shelf: shelfId || shelves[0].id, thumb: canvas.toDataURL("image/jpeg", 0.8),
       };
       await dbPut(meta, f);
       library.push(meta);
@@ -477,21 +543,103 @@ function renderLibrary() {
   const books = [...library].sort((a, b) => a.added - b.added);
   const total = books.reduce((s, b) => s + (b.size || 0), 0);
   els.libInfo.textContent = books.length
-    ? `${books.length} buku · ${fmtSize(total)} tersimpan di perangkat ini`
+    ? `${books.length} buku · ${shelves.length} rak · ${fmtSize(total)} tersimpan di perangkat ini`
     : "";
   els.libEmpty.classList.toggle("hide", books.length > 0);
   els.vShelf.setAttribute("aria-pressed", String(libView === "shelf"));
   els.vList.setAttribute("aria-pressed", String(libView === "list"));
   els.libBody.innerHTML = "";
-  if (libView === "list") { if (books.length) renderList(books); }
-  else renderShelf(books);
+  if (libView === "list") renderList(books);
+  else renderShelves(books);
 }
 
-function addSlot() {
+/* ---------- Rak bernama ---------- */
+const SHELF_KEY = "flipShelves";
+let shelves = [];
+let pendingShelf = null;     // rak tujuan untuk upload berikutnya
+let renameId = null;         // rak yang sedang diganti namanya
+
+function loadShelves() {
+  shelves = [];
+  try {
+    const a = JSON.parse(lsGet(SHELF_KEY) || "null");
+    if (Array.isArray(a)) shelves = a.filter((x) => x && x.id && typeof x.name === "string");
+  } catch (_) {}
+  if (!shelves.length) shelves = [{ id: "s1", name: "Rak Utama" }];
+}
+function saveShelves() { lsSet(SHELF_KEY, JSON.stringify(shelves)); }
+const shelfOf = (b) => (shelves.some((s) => s.id === b.shelf) ? b.shelf : shelves[0].id);
+const shelfName = (id) => (shelves.find((s) => s.id === id) || shelves[0]).name;
+
+function addShelf() {
+  const id = "s" + newId();
+  shelves.push({ id, name: "Rak " + (shelves.length + 1) });
+  saveShelves();
+  renameId = id;
+  renderLibrary();
+  return id;
+}
+async function deleteShelf(id) {
+  if (shelves.length < 2) return;
+  const sh = shelves.find((x) => x.id === id);
+  if (!sh) return;
+  const target = shelves.find((x) => x.id !== id).id;
+  const mine = library.filter((b) => shelfOf(b) === id);
+  if (!confirm(`Hapus rak "${sh.name}"?` + (mine.length ? ` ${mine.length} buku di dalamnya dipindahkan ke rak "${shelfName(target)}".` : ""))) return;
+  for (const b of mine) { b.shelf = target; await dbPatch(b.id, { shelf: target }).catch(() => {}); }
+  shelves = shelves.filter((x) => x.id !== id);
+  saveShelves();
+  renderLibrary();
+}
+async function moveBook(id, shelfId) {
+  const b = library.find((x) => x.id === id);
+  if (!b) return;
+  b.shelf = shelfId;
+  try { await dbPatch(id, { shelf: shelfId }); } catch (_) { toast("Gagal memindahkan buku."); }
+  renderLibrary();
+  toast(`Dipindahkan ke rak "${shelfName(shelfId)}".`);
+}
+
+const sheet = $("sheet");
+function closeSheet() { sheet.classList.add("hide"); }
+function openMoveSheet(id) {
+  const b = library.find((x) => x.id === id);
+  if (!b) return;
+  $("sheetTitle").textContent = `Pindahkan "${b.name}" ke rak`;
+  const list = $("sheetList");
+  list.innerHTML = "";
+  const cur = shelfOf(b);
+  shelves.forEach((sh) => {
+    const btn = el("button", "btn sheet-item", sh.id === cur ? sh.name + "  ✓" : sh.name);
+    btn.type = "button";
+    btn.disabled = sh.id === cur;
+    btn.addEventListener("click", () => { closeSheet(); moveBook(id, sh.id); });
+    list.appendChild(btn);
+  });
+  const nb = el("button", "btn sheet-item", "+ Rak baru");
+  nb.type = "button";
+  nb.addEventListener("click", () => {
+    closeSheet();
+    const nid = "s" + newId();
+    shelves.push({ id: nid, name: "Rak " + (shelves.length + 1) });
+    saveShelves();
+    renameId = nid;
+    moveBook(id, nid);
+  });
+  list.appendChild(nb);
+  sheet.classList.remove("hide");
+  const first = list.querySelector("button:not(:disabled)");
+  if (first) first.focus();
+}
+$("sheetCancel").addEventListener("click", closeSheet);
+sheet.addEventListener("click", (e) => { if (e.target === sheet) closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !sheet.classList.contains("hide")) closeSheet(); });
+
+function addSlot(shelfId) {
   const b = el("button", "add-slot");
   b.type = "button";
   b.append(el("b", null, "+"), el("span", null, "Tambah PDF"));
-  b.addEventListener("click", () => els.files.click());
+  b.addEventListener("click", () => { pendingShelf = shelfId || null; els.files.click(); });
   return b;
 }
 
@@ -507,35 +655,97 @@ function bookSlot(b) {
   open.append(img, el("span", "ribbon", b.name));
   open.addEventListener("click", () => openBook(b.id));
 
+  const mv = el("button", "mv", "⇄");
+  mv.type = "button";
+  mv.setAttribute("aria-label", `Pindahkan ${b.name} ke rak lain`);
+  mv.title = "Pindah rak";
+  mv.addEventListener("click", () => openMoveSheet(b.id));
+
   const del = el("button", "del", "✕");
   del.type = "button";
   del.setAttribute("aria-label", `Hapus ${b.name}`);
   del.addEventListener("click", () => removeBook(b.id));
 
-  cover.append(open, del);
+  cover.append(open, mv, del);
   slot.appendChild(cover);
   return slot;
 }
 
-function renderShelf(books) {
+function crownFor(sh, count) {
+  const bar = el("div", "crown");
+  let nameEl;
+  if (renameId === sh.id) {
+    const inp = document.createElement("input");
+    inp.className = "name-input";
+    inp.value = sh.name; inp.maxLength = 32; inp.spellcheck = false;
+    inp.setAttribute("aria-label", "Nama rak");
+    let done = false;
+    const finish = (save) => {
+      if (done) return;
+      done = true;
+      renameId = null;
+      const v = inp.value.trim();
+      if (save && v) { sh.name = v; saveShelves(); }
+      renderLibrary();
+    };
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); finish(true); }
+      else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+    });
+    inp.addEventListener("blur", () => finish(true));
+    nameEl = inp;
+    requestAnimationFrame(() => { inp.focus(); inp.select(); });
+  } else {
+    nameEl = el("button", "name");
+    nameEl.type = "button";
+    nameEl.title = "Klik untuk mengganti nama rak";
+    nameEl.setAttribute("aria-label", `Ganti nama rak ${sh.name}`);
+    nameEl.append(el("span", "nm", sh.name), el("span", "pen", "✎"));
+    nameEl.addEventListener("click", () => { renameId = sh.id; renderLibrary(); });
+  }
+  bar.appendChild(nameEl);
+  bar.appendChild(el("span", "cnt", `${count} buku`));
+  if (shelves.length > 1) {
+    const x = el("button", "crown-x", "✕");
+    x.type = "button";
+    x.title = "Hapus rak";
+    x.setAttribute("aria-label", `Hapus rak ${sh.name}`);
+    x.addEventListener("click", () => deleteShelf(sh.id));
+    bar.appendChild(x);
+  }
+  return bar;
+}
+
+function renderShelves(books) {
   const cols = calcCols();
   lastCols = cols;
-  const items = books.map(bookSlot);
-  items.push(addSlot());
+  shelves.forEach((sh) => {
+    const mine = books.filter((b) => shelfOf(b) === sh.id);
+    const items = mine.map(bookSlot);
+    items.push(addSlot(sh.id));
+    const rows = [];
+    for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
 
-  const rows = [];
-  for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols));
-  while (rows.length < 2) rows.push([]);
-
-  const wrap = el("div", "shelf-wrap");
-  rows.forEach((r) => {
-    const row = el("div", "shelf-row");
-    const slots = el("div", "slots");
-    r.forEach((x) => slots.appendChild(x));
-    row.append(slots, el("div", "plank"));
-    wrap.appendChild(row);
+    const sec = el("section", "shelf-sec");
+    sec.setAttribute("aria-label", `Rak ${sh.name}`);
+    const wrap = el("div", "shelf-wrap");
+    wrap.appendChild(crownFor(sh, mine.length));
+    rows.forEach((r) => {
+      const row = el("div", "shelf-row");
+      const slots = el("div", "slots");
+      r.forEach((x) => slots.appendChild(x));
+      row.append(slots, el("div", "plank"));
+      wrap.appendChild(row);
+    });
+    sec.appendChild(wrap);
+    els.libBody.appendChild(sec);
   });
-  els.libBody.appendChild(wrap);
+  const add = el("div", "add-shelf");
+  const ab = el("button", "btn", "+ Rak baru");
+  ab.type = "button";
+  ab.addEventListener("click", addShelf);
+  add.appendChild(ab);
+  els.libBody.appendChild(add);
 }
 
 function renderList(books) {
@@ -548,16 +758,21 @@ function renderList(books) {
     const img = document.createElement("img");
     img.className = "th"; img.src = b.thumb; img.alt = ""; img.draggable = false;
     const meta = el("span", "meta");
-    meta.append(el("b", null, b.name), el("span", null, `${b.pages} halaman · ${fmtSize(b.size)} · ${fmtDate(b.added)}`));
+    meta.append(el("b", null, b.name), el("span", null, `${shelfName(shelfOf(b))} · ${b.pages} halaman · ${fmtSize(b.size)} · ${fmtDate(b.added)}`));
     open.append(img, meta);
     open.addEventListener("click", () => openBook(b.id));
+
+    const mv = el("button", "btn", "Pindah");
+    mv.type = "button";
+    mv.setAttribute("aria-label", `Pindahkan ${b.name} ke rak lain`);
+    mv.addEventListener("click", () => openMoveSheet(b.id));
 
     const del = el("button", "btn danger", "Hapus");
     del.type = "button";
     del.setAttribute("aria-label", `Hapus ${b.name}`);
     del.addEventListener("click", () => removeBook(b.id));
 
-    li.append(open, del);
+    li.append(open, mv, del);
     ul.appendChild(li);
   });
   els.libBody.appendChild(ul);
@@ -565,7 +780,7 @@ function renderList(books) {
   add.style.cssText = "max-width:900px;margin:14px auto 0";
   const ab = el("button", "btn", "+ Tambah PDF");
   ab.type = "button";
-  ab.addEventListener("click", () => els.files.click());
+  ab.addEventListener("click", () => { pendingShelf = null; els.files.click(); });
   add.appendChild(ab);
   els.libBody.appendChild(add);
 }
@@ -594,7 +809,7 @@ els.reset.addEventListener("click", async () => {
   try {
     await dbClear();
     library = [];
-    lsDel("flipMode"); lsDel("flipView");
+    lsDel("flipMode"); lsDel("flipView"); lsDel(SHELF_KEY); renameId = null; loadShelves();
     mode = null; libView = "shelf";
     renderLibrary();
     toast("Rak dikosongkan dan pengaturan direset.");
@@ -725,13 +940,17 @@ function buildBook(start = 0) {
 
   // Halaman dibuat sebagai elemen HTML (bukan canvas) agar dirender pada resolusi asli layar
   pageEls = [];
+  host.classList.toggle("single", mode === 1);
   const items = urls.map((u, i) => {
     const pg = document.createElement("div");
-    pg.className = "pg";
-    if (i === 0 || i === urls.length - 1) pg.dataset.density = "hard";
+    // Semua halaman "lembut": halaman keras di sebelah halaman lembut membuat animasi di akhir buku patah-patah.
+    // Halaman ganjil di kiri, genap di kanan (sampul di kanan) => bayangan jilidan di sisi tengah.
+    pg.className = "pg " + (i % 2 ? "lp" : "rp");
     const img = new Image();
     img.src = u; img.alt = ""; img.draggable = false; img.decoding = "async";
-    pg.appendChild(img);
+    const gut = document.createElement("div");
+    gut.className = "gutter";
+    pg.append(img, gut);
     host.appendChild(pg);
     pageEls.push(img);
     return pg;
@@ -757,7 +976,8 @@ function buildBook(start = 0) {
     startPage: start,
   });
   flip.loadFromHTML(items);
-  flip.on("flip", (e) => { updateUi(e.data); rememberPage(e.data); });
+  warm(start); warm(urls.length - 3);
+  flip.on("flip", (e) => { updateUi(e.data); rememberPage(e.data); warm(e.data); });
   ink.state = "read";
   flip.on("changeState", (e) => { ink.state = e.data; ensureInkLoop(); });
 
@@ -770,6 +990,14 @@ function buildBook(start = 0) {
   els.m2.setAttribute("aria-pressed", String(!single));
   updateUi(start);
   ensureInkLoop();
+}
+
+// Decode gambar halaman di sekitar halaman aktif lebih dulu, supaya animasi tidak tersendat saat halaman pertama kali tampil
+function warm(idx) {
+  for (let k = idx - 2; k <= idx + 5; k++) {
+    const im = pageEls[k];
+    if (im && im.decode && !im._w) { im._w = 1; im.decode().catch(() => {}); }
+  }
 }
 
 function rememberPage(index) {
@@ -856,6 +1084,7 @@ els.pageInput.addEventListener("change", () => {
   if (!flip) return;
   resetZoom();
   const n = Math.min(Math.max(parseInt(els.pageInput.value, 10) || 1, 1), flip.getPageCount());
+  warm(n - 1);
   flip.flip(n - 1);
 });
 
@@ -1372,6 +1601,8 @@ document.addEventListener("mousemove", (e) => {
   if (e.clientY < 48) showBar();
 });
 
+document.querySelectorAll('label[for="files"]').forEach((l) => l.addEventListener("click", () => { pendingShelf = null; }));
+
 // Label "Tambah PDF" bisa diaktifkan dengan keyboard
 document.querySelectorAll("label.btn").forEach((l) => l.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") { e.preventDefault(); els.files.click(); }
@@ -1380,6 +1611,7 @@ document.querySelectorAll("label.btn").forEach((l) => l.addEventListener("keydow
 /* ---------- Mulai ---------- */
 (async function init() {
   libView = lsGet("flipView") === "list" ? "list" : "shelf";
+  loadShelves();
   renderLibrary();
   try {
     library = await dbAll();
