@@ -199,7 +199,7 @@
   #book { width: 100%; height: 100%; }
   .stf__parent { margin: 0 auto; }
 
-  main { overflow: hidden; }
+  main.zoomed { overflow: hidden; }
   .pg { background: #fff; overflow: hidden; }
   .pg img { display: block; width: 100%; height: 100%; object-fit: fill; pointer-events: none; -webkit-user-drag: none; user-select: none; }
   .nav {
@@ -936,7 +936,10 @@ function buildBook(start = 0) {
   els.book.innerHTML = "";
   const host = document.createElement("div");      // destroy() menghapus elemen ini, jadi dibuat ulang tiap build
   host.style.cssText = "width:100%;height:100%";
-  els.book.appendChild(host);
+  const shiftEl = document.createElement("div");   // pembungkus: menggeser buku ke tengah saat hanya sampul yang terlihat
+  shiftEl.style.cssText = "width:100%;height:100%";
+  shiftEl.appendChild(host);
+  els.book.appendChild(shiftEl);
 
   // Halaman dibuat sebagai elemen HTML (bukan canvas) agar dirender pada resolusi asli layar
   pageEls = [];
@@ -976,8 +979,10 @@ function buildBook(start = 0) {
     startPage: start,
   });
   flip.loadFromHTML(items);
+  try { flip.getPageCollection().getPages().forEach((pg) => pg.setDensity("soft")); } catch (_) {}
   warm(start); warm(urls.length - 3);
-  flip.on("flip", (e) => { updateUi(e.data); rememberPage(e.data); warm(e.data); });
+  flip.on("flip", (e) => { updateUi(e.data); rememberPage(e.data); warm(e.data); applyShift(e.data, true); });
+  flip.on("init", () => applyShift(flip.getCurrentPageIndex(), false));
   ink.state = "read";
   flip.on("changeState", (e) => { ink.state = e.data; ensureInkLoop(); });
 
@@ -998,6 +1003,35 @@ function warm(idx) {
     const im = pageEls[k];
     if (im && im.decode && !im._w) { im._w = 1; im.decode().catch(() => {}); }
   }
+}
+
+/* Saat hanya sampul depan/belakang yang terlihat, buku digeser ke tengah (seperti buku tertutup di meja),
+   lalu kembali ke tengah spread saat dibuka. */
+function shiftFor(idx) {
+  if (!flip || mode !== 2) return 0;
+  let pw = 0;
+  try { pw = flip.getRender().getRect().pageWidth; } catch (_) {}
+  if (!pw) return 0;
+  const n = urls.length;
+  if (idx === 0) return -pw / 2;                      // sampul depan (di kanan) -> geser ke kiri
+  if (n % 2 === 0 && idx === n - 1) return pw / 2;    // sampul belakang (di kiri) -> geser ke kanan
+  return 0;
+}
+function applyShift(idx, animate) {
+  const sh = els.book.firstElementChild;
+  if (!sh) return;
+  sh.style.transition = animate ? "transform 750ms cubic-bezier(.45,.05,.3,1)" : "none";
+  const x = shiftFor(idx);
+  sh.style.transform = x ? `translateX(${x}px)` : "";
+}
+// Indeks halaman pertama pada spread tujuan (null jika tidak ada)
+function destIndex(cur, dir) {
+  const n = urls.length;
+  const lastS = Math.ceil((n - 1) / 2);
+  const sp = cur === 0 ? 0 : Math.floor((cur - 1) / 2) + 1;
+  const s2 = sp + dir;
+  if (s2 < 0 || s2 > lastS) return null;
+  return s2 === 0 ? 0 : (s2 - 1) * 2 + 1;
 }
 
 function rememberPage(index) {
@@ -1025,6 +1059,7 @@ let lastW = window.innerWidth;
 window.addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
+    if (flip && mode === 2) applyShift(flip.getCurrentPageIndex(), false);
     if (!flip || mode !== 1 || window.innerWidth === lastW) { lastW = window.innerWidth; return; }
     lastW = window.innerWidth;
     buildBook(flip.getCurrentPageIndex());
@@ -1075,6 +1110,7 @@ const stage = document.querySelector("main");
 function go(dir) {
   if (!flip) return;
   if (zoom > 1) resetZoom();
+  if (mode === 2) { const d = destIndex(flip.getCurrentPageIndex(), dir); if (d !== null) applyShift(d, true); }
   dir > 0 ? flip.flipNext() : flip.flipPrev();
 }
 els.prev.addEventListener("click", () => go(-1));
@@ -1085,6 +1121,7 @@ els.pageInput.addEventListener("change", () => {
   resetZoom();
   const n = Math.min(Math.max(parseInt(els.pageInput.value, 10) || 1, 1), flip.getPageCount());
   warm(n - 1);
+  if (mode === 2) applyShift((n - 1) === 0 ? 0 : ((n - 1) % 2 === 1 ? n - 1 : n - 2), true);
   flip.flip(n - 1);
 });
 
@@ -1116,6 +1153,7 @@ function clampPan() {
   ty = clamp(ty, H - H * zoom, 0);
 }
 function applyZoom() {
+  stage.classList.toggle("zoomed", zoom > 1);
   els.book.style.transformOrigin = "0 0";
   els.book.style.transform = zoom === 1 ? "" : `translate(${tx}px, ${ty}px) scale(${zoom})`;
   $("zReset").textContent = Math.round(zoom * 100) + "%";
