@@ -185,6 +185,31 @@
   #hint.on { opacity: 1; }
   @media (prefers-reduced-motion: reduce) { body.immersive header, #hint, .cover { transition: none; } }
 
+  .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 500; }
+
+  /* Coret & hapus */
+  #ink { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; touch-action: none; }
+  #ink.on { pointer-events: auto; cursor: crosshair; }
+  #dock {
+    position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 25;
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 8px;
+    max-width: min(96vw, 660px); padding: 8px 10px; background: rgba(27,40,54,.97);
+    border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 30px rgba(0,0,0,.45);
+  }
+  #dock .grp { display: flex; align-items: center; gap: 4px; }
+  #dock .sep { width: 1px; height: 24px; background: var(--line); }
+  .tbtn {
+    width: 40px; height: 40px; border-radius: 10px; border: 1px solid transparent; background: transparent;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+  }
+  .tbtn:hover { background: rgba(255,255,255,.08); }
+  .tbtn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .tbtn.done { background: var(--accent); color: var(--accent-ink); width: auto; padding: 0 12px; gap: 6px; font-weight: 500; }
+  .sw { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); cursor: pointer; padding: 0; margin: 0 2px; }
+  .sw[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+  #swatches.off .sw { opacity: .35; }
+  .sz i { display: block; border-radius: 50%; background: currentColor; }
+  body.drawing #hint { bottom: calc(118px + env(safe-area-inset-bottom, 0px)); }
   .hide { display: none !important; }
 
   @media (max-width: 640px) {
@@ -225,6 +250,7 @@
     <button class="btn" id="zReset" aria-label="Setel ulang zoom" title="Setel ulang zoom (0)">100%</button>
     <button class="btn" id="zIn" aria-label="Perbesar" title="Perbesar (+)">+</button>
   </div>
+  <button class="btn hide rd-only" id="annoBtn" aria-pressed="false" title="Coret / tulis di halaman">✎ <span class="lbl">Coret</span></button>
   <button class="btn hide rd-only" id="fs" title="Layar penuh" aria-label="Layar penuh">⛶ <span class="lbl">Layar penuh</span></button>
 </header>
 
@@ -238,9 +264,38 @@
 
 <main id="reader">
   <div id="book"></div>
+  <canvas id="ink"></canvas>
   <button class="nav hide" id="prev" aria-label="Halaman sebelumnya">‹</button>
   <button class="nav hide" id="next" aria-label="Halaman berikutnya">›</button>
 </main>
+
+<div id="dock" class="hide" role="toolbar" aria-label="Alat coret">
+  <div class="grp">
+    <button class="tbtn" data-tool="pen" aria-pressed="true" aria-label="Pena" title="Pena"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+    <button class="tbtn" data-tool="hl" aria-pressed="false" aria-label="Stabilo" title="Stabilo"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/></svg></button>
+    <button class="tbtn" data-tool="eraser" aria-pressed="false" aria-label="Penghapus" title="Penghapus (hapus coretan yang disentuh)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+  </div>
+  <span class="sep"></span>
+  <div class="grp" id="swatches">
+    <button class="sw" data-c="#e5484d" style="background:#e5484d" aria-pressed="false" aria-label="Merah"></button>
+    <button class="sw" data-c="#3b82f6" style="background:#3b82f6" aria-pressed="false" aria-label="Biru"></button>
+    <button class="sw" data-c="#30a46c" style="background:#30a46c" aria-pressed="false" aria-label="Hijau"></button>
+    <button class="sw" data-c="#ffd60a" style="background:#ffd60a" aria-pressed="false" aria-label="Kuning"></button>
+    <button class="sw" data-c="#111827" style="background:#111827" aria-pressed="false" aria-label="Hitam"></button>
+  </div>
+  <span class="sep"></span>
+  <div class="grp">
+    <button class="tbtn sz" data-s="0" aria-pressed="false" aria-label="Tipis" title="Tipis"><i style="width:4px;height:4px"></i></button>
+    <button class="tbtn sz" data-s="1" aria-pressed="true" aria-label="Sedang" title="Sedang"><i style="width:8px;height:8px"></i></button>
+    <button class="tbtn sz" data-s="2" aria-pressed="false" aria-label="Tebal" title="Tebal"><i style="width:13px;height:13px"></i></button>
+  </div>
+  <span class="sep"></span>
+  <div class="grp">
+    <button class="tbtn" id="dUndo" aria-label="Urungkan" title="Urungkan (Ctrl+Z)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg></button>
+    <button class="tbtn" id="dClear" aria-label="Hapus semua coretan di halaman ini" title="Hapus semua coretan di halaman ini"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+    <button class="tbtn done" id="dDone" aria-label="Selesai mencoret"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Selesai</button>
+  </div>
+</div>
 
 <div id="loading" class="hide">
   <div id="loadText">Menyiapkan…</div>
@@ -309,10 +364,12 @@ let dbPromise = null;
 function db() {
   if (!dbPromise) dbPromise = new Promise((res, rej) => {
     if (!window.indexedDB) return rej(new Error("Penyimpanan browser tidak tersedia."));
-    const r = indexedDB.open("flipbook", 1);
+    const r = indexedDB.open("flipbook", 2);
     r.onupgradeneeded = () => {
-      r.result.createObjectStore("meta", { keyPath: "id" });
-      r.result.createObjectStore("files");
+      const d = r.result;
+      if (!d.objectStoreNames.contains("meta")) d.createObjectStore("meta", { keyPath: "id" });
+      if (!d.objectStoreNames.contains("files")) d.createObjectStore("files");
+      if (!d.objectStoreNames.contains("notes")) d.createObjectStore("notes");
     };
     r.onsuccess = () => res(r.result);
     r.onerror = () => rej(r.error);
@@ -338,14 +395,20 @@ async function dbPatch(id, patch) {
   g.onsuccess = () => { if (g.result) st.put({ ...g.result, ...patch }); };
   return txDone(t);
 }
+async function dbGetNotes(id) { const d = await db(); return reqP(d.transaction("notes").objectStore("notes").get(id)); }
+async function dbPutNotes(id, data) {
+  const d = await db(); const t = d.transaction("notes", "readwrite");
+  t.objectStore("notes").put(data, id);
+  return txDone(t);
+}
 async function dbDelete(id) {
-  const d = await db(); const t = d.transaction(["meta", "files"], "readwrite");
-  t.objectStore("meta").delete(id); t.objectStore("files").delete(id);
+  const d = await db(); const t = d.transaction(["meta", "files", "notes"], "readwrite");
+  t.objectStore("meta").delete(id); t.objectStore("files").delete(id); t.objectStore("notes").delete(id);
   return txDone(t);
 }
 async function dbClear() {
-  const d = await db(); const t = d.transaction(["meta", "files"], "readwrite");
-  t.objectStore("meta").clear(); t.objectStore("files").clear();
+  const d = await db(); const t = d.transaction(["meta", "files", "notes"], "readwrite");
+  t.objectStore("meta").clear(); t.objectStore("files").clear(); t.objectStore("notes").clear();
   return txDone(t);
 }
 
@@ -570,18 +633,23 @@ async function openBook(id) {
     if (!blob) throw new Error("File buku tidak ditemukan.");
     const data = await blob.arrayBuffer();
     const start = meta.last > 0 && meta.last < meta.pages ? meta.last : 0;
-    await displayPdf({ data }, meta.name, id, start);
+    let notes = null;
+    try { const n = await dbGetNotes(id); notes = n && n.pages ? n.pages : null; } catch (_) {}
+    await displayPdf({ data }, meta.name, id, start, notes);
   } catch (e) {
     console.error(e);
     toast(e.message || "Gagal membuka buku.");
   }
 }
 
-async function displayPdf(src, title, id, start) {
+async function displayPdf(src, title, id, start, notes) {
   body.dataset.view = "reader";
   history.pushState({ reader: true }, "");
   els.title.textContent = title;
   currentId = id;
+  ink.data = notes || {};
+  ink.hist = [];
+  setDraw(false);
   showLoading(true, "Membaca PDF…", 0);
   try {
     const pdf = await pdfjsLib.getDocument(src).promise;
@@ -690,15 +758,18 @@ function buildBook(start = 0) {
   });
   flip.loadFromHTML(items);
   flip.on("flip", (e) => { updateUi(e.data); rememberPage(e.data); });
+  ink.state = "read";
+  flip.on("changeState", (e) => { ink.state = e.data; ensureInkLoop(); });
 
   const isNarrow = window.matchMedia("(max-width: 640px)").matches;
   els.total.textContent = urls.length;
   els.pageInput.max = urls.length;
-  [els.pager, els.fs, els.seg, els.zSeg].forEach((x) => x.classList.remove("hide"));
+  [els.pager, els.fs, els.seg, els.zSeg, $("annoBtn")].forEach((x) => x.classList.remove("hide"));
   if (!isNarrow) [els.prev, els.next].forEach((x) => x.classList.remove("hide"));
   els.m1.setAttribute("aria-pressed", String(single));
   els.m2.setAttribute("aria-pressed", String(!single));
   updateUi(start);
+  ensureInkLoop();
 }
 
 function rememberPage(index) {
@@ -752,6 +823,8 @@ function cleanup() {
 /* ---------- Kembali ke rak ---------- */
 function leaveReader() {
   clearTimeout(saveTimer);
+  setDraw(false);
+  saveNotesNow();
   hideBar();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   setImmersive(false);
@@ -788,6 +861,7 @@ els.pageInput.addEventListener("change", () => {
 
 document.addEventListener("keydown", (e) => {
   if (!flip || e.target === els.pageInput) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && ink.on) { e.preventDefault(); inkUndo(); return; }
   if (e.key === "ArrowRight" || e.key === "PageDown") go(1);
   if (e.key === "ArrowLeft" || e.key === "PageUp") go(-1);
   if (e.key === "Home") { resetZoom(); flip.flip(0); }
@@ -878,6 +952,8 @@ const mid = (a, b) => ({ x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clien
 
 stage.addEventListener("touchstart", (e) => {
   if (!flip || e.target.closest(".nav")) { g = null; return; }
+  if (ink.on && e.touches.length === 1) { g = null; return; }   // satu jari = menggambar
+  if (ink.on) inkCancelStroke();                                  // dua jari = zoom, batalkan goresan
   e.stopPropagation();                      // cegah library membaca sentuhan
   if (e.touches.length >= 2) {
     const a = e.touches[0], b = e.touches[1];
@@ -972,7 +1048,7 @@ stage.addEventListener("wheel", (e) => {
 }, { passive: false });
 
 stage.addEventListener("mousedown", (e) => {
-  if (!flip || zoom <= 1 || e.button !== 0 || e.target.closest(".nav")) return;
+  if (!flip || zoom <= 1 || ink.on || e.button !== 0 || e.target.closest(".nav")) return;
   e.stopPropagation(); e.preventDefault();
   md = { x: e.clientX, y: e.clientY, tx0: tx, ty0: ty };
   stage.style.cursor = "grabbing";
@@ -986,6 +1062,274 @@ window.addEventListener("mousemove", (e) => {
 window.addEventListener("mouseup", () => {
   if (md) { md = null; stage.style.cursor = ""; scheduleHiRes(); }
 }, { capture: true });
+
+/* ---------- Coret & hapus: pena, stabilo, penghapus ---------- */
+// Goresan disimpan dalam koordinat relatif terhadap halaman (0..1), jadi tetap pas saat zoom, ganti mode 1/2 lembar, atau layar berputar.
+const ink = { on: false, tool: "pen", penC: "#e5484d", hlC: "#ffd60a", size: 1, data: {}, hist: [], cur: null,
+  eraser: null, eraserRad: 14, state: "read", dirty: true, loop: false, sig: "" };
+const INK_SIZES = [0.0022, 0.0045, 0.008];
+const inkCv = $("ink"), ictx = inkCv.getContext("2d");
+let notesTimer;
+
+const inkWidth = (tool) => tool === "hl" ? INK_SIZES[ink.size] * 4.5 : INK_SIZES[ink.size];
+const hasStrokes = () => Object.values(ink.data).some((a) => a && a.length);
+
+function setDraw(on) {
+  ink.on = !!on;
+  if (!on) inkCancelStroke();
+  inkCv.classList.toggle("on", ink.on);
+  body.classList.toggle("drawing", ink.on);
+  $("dock").classList.toggle("hide", !ink.on);
+  $("annoBtn").setAttribute("aria-pressed", String(ink.on));
+  inkUi();
+  ensureInkLoop();
+  if (on) toast("Mode coret: gambar dengan satu jari · cubit dua jari untuk zoom", 4200);
+}
+$("annoBtn").addEventListener("click", () => setDraw(!ink.on));
+
+function inkUi() {
+  document.querySelectorAll("#dock [data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === ink.tool)));
+  document.querySelectorAll("#dock [data-s]").forEach((b) => b.setAttribute("aria-pressed", String(+b.dataset.s === ink.size)));
+  const cur = ink.tool === "hl" ? ink.hlC : ink.penC;
+  document.querySelectorAll("#dock [data-c]").forEach((b) => b.setAttribute("aria-pressed", String(ink.tool !== "eraser" && b.dataset.c === cur)));
+  $("swatches").classList.toggle("off", ink.tool === "eraser");
+}
+
+$("dock").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.tool) ink.tool = b.dataset.tool;
+  else if (b.dataset.c) {
+    if (ink.tool === "eraser") ink.tool = "pen";
+    if (ink.tool === "hl") ink.hlC = b.dataset.c; else ink.penC = b.dataset.c;
+  }
+  else if (b.dataset.s) ink.size = +b.dataset.s;
+  else if (b.id === "dUndo") inkUndo();
+  else if (b.id === "dClear") inkClear();
+  else if (b.id === "dDone") setDraw(false);
+  ink.eraser = null;
+  inkUi();
+});
+
+/* --- Menggambar --- */
+function visiblePageAt(x, y) {
+  for (const i of visibleIdx()) {
+    const img = pageEls[i];
+    if (!img) continue;
+    const r = img.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return { i, r };
+  }
+  return null;
+}
+function inkAddPoint(x, y) {
+  const c = ink.cur;
+  const nx = clamp((x - c.r.left) / c.r.width, 0, 1), ny = clamp((y - c.r.top) / c.r.height, 0, 1);
+  c.stroke.p.push([+nx.toFixed(4), +ny.toFixed(4)]);
+  ink.dirty = true;
+}
+function removeStroke(page, st) {
+  const l = ink.data[page], k = l ? l.indexOf(st) : -1;
+  if (k >= 0) l.splice(k, 1);
+}
+
+function inkDown(e) {
+  if (!ink.on || !flip || !e.isPrimary || ink.state !== "read") return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  e.preventDefault();
+  try { inkCv.setPointerCapture(e.pointerId); } catch (_) {}
+  ink.eraserRad = e.pointerType === "mouse" ? 12 : 18;
+  if (ink.tool === "eraser") {
+    ink.cur = { erase: true, items: [] };
+    ink.eraser = { x: e.clientX, y: e.clientY };
+    eraseAt(e.clientX, e.clientY);
+    ensureInkLoop();
+    return;
+  }
+  const hit = visiblePageAt(e.clientX, e.clientY);
+  if (!hit) return;
+  const st = { t: ink.tool, c: ink.tool === "hl" ? ink.hlC : ink.penC, w: inkWidth(ink.tool), p: [] };
+  ink.cur = { page: hit.i, r: hit.r, stroke: st, lx: e.clientX, ly: e.clientY };
+  (ink.data[hit.i] = ink.data[hit.i] || []).push(st);
+  inkAddPoint(e.clientX, e.clientY);
+  ensureInkLoop();
+}
+function inkMove(e) {
+  if (!ink.on) return;
+  if (ink.tool === "eraser") { ink.eraser = { x: e.clientX, y: e.clientY }; ink.dirty = true; ensureInkLoop(); }
+  const c = ink.cur;
+  if (!c || !e.isPrimary) return;
+  const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+  for (const ev of (evs.length ? evs : [e])) {
+    if (c.erase) { eraseAt(ev.clientX, ev.clientY); continue; }
+    if (Math.hypot(ev.clientX - c.lx, ev.clientY - c.ly) < 1.5) continue;
+    c.lx = ev.clientX; c.ly = ev.clientY;
+    inkAddPoint(ev.clientX, ev.clientY);
+  }
+}
+function inkUp(e) {
+  const c = ink.cur;
+  ink.cur = null;
+  if (ink.tool === "eraser" && e.pointerType !== "mouse") ink.eraser = null;
+  ink.dirty = true;
+  if (!c) return;
+  if (c.erase) { if (c.items.length) { ink.hist.push({ k: "del", items: c.items }); scheduleNotes(); } return; }
+  if (e.type === "pointercancel") { removeStroke(c.page, c.stroke); return; }
+  if (c.stroke.p.length === 1) c.stroke.p.push(c.stroke.p[0].slice());   // ketuk = titik
+  ink.hist.push({ k: "add", page: c.page, stroke: c.stroke });
+  scheduleNotes();
+}
+function inkCancelStroke() {
+  const c = ink.cur;
+  if (!c) return;
+  ink.cur = null;
+  if (!c.erase) removeStroke(c.page, c.stroke);
+  ink.dirty = true;
+}
+inkCv.addEventListener("pointerdown", inkDown);
+inkCv.addEventListener("pointermove", inkMove);
+inkCv.addEventListener("pointerup", inkUp);
+inkCv.addEventListener("pointercancel", inkUp);
+inkCv.addEventListener("pointerleave", () => { if (!ink.cur) { ink.eraser = null; ink.dirty = true; } });
+
+/* --- Penghapus: hapus goresan yang tersentuh --- */
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+function strokeHit(st, r, x, y, rad) {
+  const R = rad + (st.w * r.width) / 2, pts = st.p;
+  const X = (q) => r.left + q[0] * r.width, Y = (q) => r.top + q[1] * r.height;
+  if (pts.length === 1) return Math.hypot(x - X(pts[0]), y - Y(pts[0])) <= R;
+  for (let k = 0; k < pts.length - 1; k++) {
+    if (segDist(x, y, X(pts[k]), Y(pts[k]), X(pts[k + 1]), Y(pts[k + 1])) <= R) return true;
+  }
+  return false;
+}
+function eraseAt(x, y) {
+  const c = ink.cur;
+  for (const i of visibleIdx()) {
+    const img = pageEls[i], list = ink.data[i];
+    if (!img || !list || !list.length) continue;
+    const r = img.getBoundingClientRect();
+    for (let k = list.length - 1; k >= 0; k--) {
+      if (strokeHit(list[k], r, x, y, ink.eraserRad)) {
+        const [st] = list.splice(k, 1);
+        if (c && c.items) c.items.push({ page: i, stroke: st });
+      }
+    }
+  }
+  ink.dirty = true;
+}
+
+function inkUndo() {
+  const op = ink.hist.pop();
+  if (!op) { toast("Tidak ada yang bisa diurungkan."); return; }
+  if (op.k === "add") removeStroke(op.page, op.stroke);
+  else op.items.forEach((it) => { (ink.data[it.page] = ink.data[it.page] || []).push(it.stroke); });
+  ink.dirty = true; scheduleNotes(); ensureInkLoop();
+}
+function inkClear() {
+  const items = [];
+  for (const i of visibleIdx()) {
+    const l = ink.data[i];
+    if (l && l.length) { l.forEach((st) => items.push({ page: i, stroke: st })); ink.data[i] = []; }
+  }
+  if (!items.length) { toast("Tidak ada coretan di halaman ini."); return; }
+  ink.hist.push({ k: "del", items });
+  ink.dirty = true; scheduleNotes(); ensureInkLoop();
+  toast("Coretan di halaman ini dihapus. Tekan Urungkan untuk membatalkan.");
+}
+
+/* --- Penyimpanan coretan (per buku, di perangkat ini) --- */
+function scheduleNotes() { clearTimeout(notesTimer); notesTimer = setTimeout(saveNotesNow, 600); }
+function saveNotesNow() {
+  clearTimeout(notesTimer);
+  if (!currentId) return;
+  const pages = {};
+  for (const k in ink.data) if (ink.data[k] && ink.data[k].length) pages[k] = ink.data[k];
+  dbPutNotes(currentId, { pages }).catch(() => toast("Gagal menyimpan coretan."));
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) saveNotesNow(); });
+
+/* --- Menggambar ulang di atas halaman yang sedang terlihat --- */
+function drawStroke(c, st, pr, ox, oy) {
+  const pts = st.p;
+  if (!pts.length) return;
+  const X = (q) => ox + q[0] * pr.width, Y = (q) => oy + q[1] * pr.height;
+  c.lineJoin = "round"; c.lineCap = "round";
+  c.strokeStyle = st.c; c.globalAlpha = st.t === "hl" ? 0.38 : 1;
+  c.lineWidth = Math.max(1, st.w * pr.width);
+  c.beginPath();
+  c.moveTo(X(pts[0]), Y(pts[0]));
+  if (pts.length < 3) {
+    const l = pts[pts.length - 1];
+    c.lineTo(X(l) + 0.01, Y(l));
+  } else {
+    for (let k = 1; k < pts.length - 1; k++) {
+      c.quadraticCurveTo(X(pts[k]), Y(pts[k]), (X(pts[k]) + X(pts[k + 1])) / 2, (Y(pts[k]) + Y(pts[k + 1])) / 2);
+    }
+    const l = pts[pts.length - 1];
+    c.lineTo(X(l), Y(l));
+  }
+  c.stroke();
+  c.globalAlpha = 1;
+}
+
+function inkDraw() {
+  const sr = stage.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.round(sr.width * dpr), h = Math.round(sr.height * dpr);
+  if (inkCv.width !== w || inkCv.height !== h) { inkCv.width = w; inkCv.height = h; }
+  ictx.setTransform(1, 0, 0, 1, 0, 0);
+  ictx.clearRect(0, 0, inkCv.width, inkCv.height);
+  if (!flip || ink.state === "flipping" || ink.state === "user_fold") return;   // sembunyikan saat halaman bergerak
+  ictx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const i of visibleIdx()) {
+    const img = pageEls[i], list = ink.data[i];
+    if (!img || !list || !list.length) continue;
+    const pr = img.getBoundingClientRect();
+    if (pr.width < 10) continue;
+    const ox = pr.left - sr.left, oy = pr.top - sr.top;
+    ictx.save();
+    ictx.beginPath(); ictx.rect(ox, oy, pr.width, pr.height); ictx.clip();
+    for (const st of list) drawStroke(ictx, st, pr, ox, oy);
+    ictx.restore();
+  }
+  if (ink.on && ink.tool === "eraser" && ink.eraser) {
+    const x = ink.eraser.x - sr.left, y = ink.eraser.y - sr.top;
+    ictx.beginPath(); ictx.arc(x, y, ink.eraserRad, 0, Math.PI * 2);
+    ictx.lineWidth = 3; ictx.strokeStyle = "rgba(0,0,0,.55)"; ictx.stroke();
+    ictx.lineWidth = 1.5; ictx.strokeStyle = "rgba(255,255,255,.95)"; ictx.stroke();
+  }
+}
+
+function inkSig() {
+  if (!flip) return "x";
+  let sg = ink.state + "|";
+  try {
+    sg += flip.getCurrentPageIndex() + "|";
+    for (const i of visibleIdx()) {
+      const r = pageEls[i] && pageEls[i].getBoundingClientRect();
+      if (r) sg += [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 2)).join(",") + ";";
+    }
+  } catch (_) { return "x"; }
+  const m = stage.getBoundingClientRect();
+  return sg + Math.round(m.width) + "x" + Math.round(m.height);
+}
+function inkTick() {
+  ink.loop = false;
+  if (body.dataset.view !== "reader" || !flip) return;
+  const sg = inkSig();
+  if (ink.dirty || sg !== ink.sig) { ink.sig = sg; ink.dirty = false; inkDraw(); }
+  if (ink.on || hasStrokes()) { ink.loop = true; requestAnimationFrame(inkTick); }
+}
+function ensureInkLoop() {
+  ink.dirty = true;
+  if (!ink.loop) { ink.loop = true; requestAnimationFrame(inkTick); }
+}
+inkUi();
 
 /* ---------- Layar penuh ---------- */
 const fsLabel = (on) => { els.fs.innerHTML = on ? '✕ <span class="lbl">Keluar</span>' : '⛶ <span class="lbl">Layar penuh</span>'; };
